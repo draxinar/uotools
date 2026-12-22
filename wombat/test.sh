@@ -29,7 +29,7 @@ encode() {
 	echo "$1" >"$tmp/in.m"
 	unhex "${2-}" >"$tmp/ref.m"
 	./wombat -c -s "$tmp/sdb.txt" ${2+-r "$tmp/ref.m"} \
-		"$tmp/in.m" "$tmp/out.m" && bytes "$tmp/out.m"
+		"$tmp/in.m" >"$tmp/out.m" && bytes "$tmp/out.m"
 }
 
 # decode bytes: decode bytes against the strings a and "b", and print the
@@ -37,21 +37,21 @@ encode() {
 decode() {
 	printf 'a\n"b"\n' >"$tmp/sdb.txt"
 	unhex "$1" >"$tmp/in.m"
-	./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m"
 }
 
 # format source: format source text and print it.
 format() {
 	echo "$1" >"$tmp/in.m"
-	./wombat -f "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
+	./wombat -f "$tmp/in.m"
 }
 
-usage='usage: wombat -d [-s sdb.txt] in.m out.m
-       wombat -c [-r ref.m] [-s sdb.txt] in.m out.m
-       wombat -f in.m out.m'
+usage='usage: wombat -d [-s sdb.txt] in.m [out.m]
+       wombat -c [-r ref.m] [-s sdb.txt] in.m [out.m]
+       wombat -f in.m [out.m]'
 fails 2 "$usage" ./wombat
 fails 2 "$usage" ./wombat in.m out.m
-fails 2 "$usage" ./wombat -d in.m
+fails 2 "$usage" ./wombat -d
 fails 2 "$usage" ./wombat -d in.m out.m more.m
 fails 2 "$usage" ./wombat -d -c in.m out.m
 fails 2 "$usage" ./wombat -d -r ref.m in.m out.m
@@ -196,8 +196,7 @@ for i in {1..20}; do
 done
 wait
 for i in {1..20}; do
-	./wombat -d -s "$tmp/sdb.txt" "$tmp/$i.out" "$tmp/$i.src"
-	cmp "$tmp/$i.src" "$tmp/$i.m"
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/$i.out" | cmp - "$tmp/$i.m"
 done >"$tmp/differ" 2>&1
 is 'the scripts of twenty at a time' "$(cat "$tmp/differ")" ''
 is 'the lines they add' "$(wc -l <"$tmp/sdb.txt")" 9041
@@ -215,6 +214,9 @@ echo Unix >"$tmp/in.m"
 fails 1 "wombat: cannot write $fixed: ${reason##*: }" \
 	./wombat -c -s "$fixed" "$tmp/in.m" "$tmp/out.m"
 
+# A result can go to a device.
+prints Unix ./wombat -f "$tmp/in.m" /dev/stdout
+
 # Files that are missing, or that cannot grow.
 none='No such file or directory'
 fails 1 "wombat: cannot open $tmp/none: $none" \
@@ -229,6 +231,8 @@ fails 1 "wombat: cannot read $tmp: Is a directory" \
 	./wombat -c -s "$tmp" "$tmp/in.m" "$tmp/out.m"
 fails 1 "wombat: cannot create $tmp/none/out.m.tmp: $none" \
 	./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/none/out.m"
+fails 1 'wombat: cannot write standard output: No space left on device' \
+	full ./wombat -f "$tmp/in.m"
 echo old >"$tmp/out.m"
 fails 1 "wombat: cannot write $tmp/out.m: File too large" \
 	limited 0 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
@@ -238,6 +242,18 @@ fails 1 "wombat: cannot write $tmp/sdb.txt: File too large" \
 	limited 1 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 same 'sdb.txt after a failed write' "$tmp/sdb.txt" "$tmp/before"
 is 'the output after failed writes' "$(cat "$tmp"/out.m*)" old
+
+# What goes to a closed standard output or error stays out of sdb.txt.
+quiet() { "$@" >&-; }
+silent() { "$@" 2>&-; }
+printf 'a\n"b"\n' >"$tmp/sdb.txt"
+cp "$tmp/sdb.txt" "$tmp/before"
+echo 'a = "b";' >"$tmp/in.m"
+fails 1 'wombat: cannot write standard output: Bad file descriptor' \
+	quiet ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m"
+echo '"' >"$tmp/in.m"
+fails 1 '' silent ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m"
+same 'sdb.txt after that' "$tmp/sdb.txt" "$tmp/before"
 
 # convert.sh goes on after a script that fails. A new script has no
 # reference.
@@ -343,13 +359,12 @@ prints 'a b 0x05 c;' format 'a b 5 c;'
 prints $'/* a\nb */' format $'/* a\r\r\r\nb */\r'
 prints $'/* *\r/ */' format $'/* *\r/ */'
 
-# A mistake in the source leaves the output and sdb.txt alone.
+# A mistake in the source writes nothing.
 # mistake message source: check what wombat says about a source.
 mistake() {
 	fails 1 "wombat: $tmp/in.m:$1" encode "$2"
 	fails 1 "wombat: $tmp/in.m:$1" format "$2"
 }
-rm "$tmp/out.m"
 mistake '2: comment has no end' $'a = 1; /* one */\n/* two\nb = 2;'
 mistake '2: string has no end' $'a = "one";\nb = "two;\nc = 3;'
 mistake '1: string has no end' 'new = "'
@@ -361,7 +376,11 @@ mistake '1: bad number 12g' 'new = 12g;'
 mistake '1: bad number 0x100000000' 'new = 0x100000000;'
 mistake '1: bad number 99999999999999999999' 'new = 99999999999999999999;'
 is 'sdb.txt after mistakes' "$(cat "$tmp/sdb.txt")" $'a\n"b"'
-is 'the output after mistakes' "$([ ! -e "$tmp/out.m" ] || echo exists)" ''
+cp "$tmp/neat.m" "$tmp/old.m"
+echo '"' >"$tmp/in.m"
+fails 1 "wombat: $tmp/in.m:1: string has no end" \
+	./wombat -f "$tmp/in.m" "$tmp/old.m"
+same 'the output after a mistake' "$tmp/old.m" "$tmp/neat.m"
 prints 8f18ffffffff3207175d01003207 encode '4294967295; "b";'
 unhex 10350000 >"$tmp/in.m"
 fails 1 "wombat: $tmp/in.m: not a text file" \

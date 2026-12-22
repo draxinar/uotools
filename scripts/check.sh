@@ -76,6 +76,11 @@ limited() {
 	(trap '' XFSZ && ulimit -f "$1" && shift && "$@")
 }
 
+# full command ...: run a command whose standard output is a full disk.
+full() {
+	"$@" >/dev/full
+}
+
 # finish suite: print the result.
 finish() {
 	if [ "$failed" -gt 0 ]; then

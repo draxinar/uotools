@@ -5,6 +5,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,9 +16,9 @@
 static void
 usage(void)
 {
-	fprintf(stderr, "usage: wombat -d [-s sdb.txt] in.m out.m\n"
-	    "       wombat -c [-r ref.m] [-s sdb.txt] in.m out.m\n"
-	    "       wombat -f in.m out.m\n");
+	fprintf(stderr, "usage: wombat -d [-s sdb.txt] in.m [out.m]\n"
+	    "       wombat -c [-r ref.m] [-s sdb.txt] in.m [out.m]\n"
+	    "       wombat -f in.m [out.m]\n");
 	exit(2);
 }
 
@@ -54,19 +55,37 @@ readfile(const char *path, Buf *b)
 }
 
 /*
- * writefile writes b to path by way of path.tmp, so that path is always
- * whole. It returns -1 if it cannot.
+ * writestream writes b to f and closes it. It returns -1 if it cannot.
+ */
+static int
+writestream(const char *path, FILE *f, const Buf *b)
+{
+	int failed;
+
+	failed = fwrite(b->p, 1, b->n, f) != b->n;
+	if (fclose(f) != 0 || failed) {
+		warn("cannot write %s: %s", path, strerror(errno));
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * writefile writes b to path. It does so by way of path.tmp, so that a file
+ * is always whole. It returns -1 if it cannot.
  */
 static int
 writefile(const char *path, const Buf *b)
 {
 	Buf tmp;
 	FILE *f;
-	int failed;
+	int device, status;
 
+	device = isdevice(path);
 	memset(&tmp, 0, sizeof tmp);
 	bputs(&tmp, path);
-	bputs(&tmp, ".tmp");
+	if (!device)
+		bputs(&tmp, ".tmp");
 	bputc(&tmp, '\0');
 	f = fopen(tmp.p, "wb");
 	if (f == NULL) {
@@ -74,16 +93,15 @@ writefile(const char *path, const Buf *b)
 		free(tmp.p);
 		return -1;
 	}
-	failed = fwrite(b->p, 1, b->n, f) != b->n;
-	failed |= fclose(f) != 0;
-	if (failed || rename(tmp.p, path) != 0) {
+	status = writestream(path, f, b);
+	if (!device && status == 0 && rename(tmp.p, path) != 0) {
 		warn("cannot write %s: %s", path, strerror(errno));
-		remove(tmp.p);
-		free(tmp.p);
-		return -1;
+		status = -1;
 	}
+	if (!device && status < 0)
+		remove(tmp.p);
 	free(tmp.p);
-	return 0;
+	return status;
 }
 
 /*
@@ -111,6 +129,21 @@ convert(int mode, const char *file, const Buf *in, const Buf *ref,
 	return status;
 }
 
+/*
+ * openstd opens those of standard input, output and error that are closed.
+ * Otherwise sdb.txt takes their place, and what goes there ends up in it.
+ */
+static void
+openstd(void)
+{
+	int fd;
+
+	do
+		fd = open("/dev/null", O_RDONLY);
+	while (fd >= 0 && fd <= STDERR_FILENO);
+	close(fd);
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -119,6 +152,7 @@ main(int argc, char *argv[])
 	Buf in, ref, out;
 	int c, mode, status;
 
+	openstd();
 	mode = 0;
 	refname = NULL;
 	sdb = "sdb.txt";
@@ -144,7 +178,8 @@ main(int argc, char *argv[])
 	}
 	argc -= optind;
 	argv += optind;
-	if (mode == 0 || (refname != NULL && mode != 'c') || argc != 2)
+	if (mode == 0 || (refname != NULL && mode != 'c') ||
+	    argc < 1 || argc > 2)
 		usage();
 
 	memset(&db, 0, sizeof db);
@@ -156,7 +191,9 @@ main(int argc, char *argv[])
 	    (refname != NULL && readfile(refname, &ref) < 0) ||
 	    (mode != 'f' && loadstrings(&db, sdb, mode == 'c') < 0) ||
 	    convert(mode, argv[0], &in, &ref, &db, &out) < 0 ||
-	    savestrings(&db, sdb) < 0 || writefile(argv[1], &out) < 0)
+	    savestrings(&db, sdb) < 0 ||
+	    (argc == 2 ? writefile(argv[1], &out) :
+	    writestream("standard output", stdout, &out)) < 0)
 		status = 1;
 	freestrings(&db);
 	free(in.p);
