@@ -3,6 +3,7 @@
 *.o
 /testdata
 /dynconv/dynconv
+/dynutil/dynremap
 /uopatch/mkrtp
 /uopatch/serve
 /uopatch/uochain

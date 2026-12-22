@@ -7,6 +7,7 @@ Tools for the data files of Ultima Online and of its 1998 demo server.
 [rundir](https://github.com/draxinar/rundir) has its data.
 
 - [dynconv](dynconv/): convert the saved world between its files and text
+- [dynutil](dynutil/): change the world as text
 - [uopatch](uopatch/): apply, get and serve the patches of the client, and
   bring it to any version
 - [wombat](wombat/): decode, encode and format Wombat scripts
