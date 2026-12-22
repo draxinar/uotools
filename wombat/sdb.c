@@ -9,6 +9,21 @@
 
 #include "wombat.h"
 
+static void
+append(Strings *db, const char *s)
+{
+	size_t n;
+
+	if (db->nstr == db->capstr) {
+		db->capstr = db->capstr > 0 ? 2 * db->capstr : 1024;
+		db->str = erealloc(db->str, db->capstr * sizeof db->str[0]);
+	}
+	n = strlen(s) + 1;
+	db->str[db->nstr] = erealloc(NULL, n);
+	memmove(db->str[db->nstr], s, n);
+	db->nstr++;
+}
+
 /*
  * loadstrings reads the entries of path, without their line ends. It
  * returns -1 if it cannot.
@@ -35,7 +50,7 @@ loadstrings(Strings *db, const char *path)
 			line[--len] = '\0';
 			db->crlf = 1;
 		}
-		addstring(db, line);
+		append(db, line);
 	}
 	status = ferror(f) ? -1 : 0;
 	fclose(f);
@@ -43,10 +58,10 @@ loadstrings(Strings *db, const char *path)
 }
 
 /*
- * getstring returns an entry. The server looks for the end of the file
- * before it reads a line, so it adds the last line once more, and the entry
- * after the last is the last again. The demo's tutdragon.m has the index of
- * that extra entry.
+ * getstring returns an entry, or NULL if there is none. The server looks
+ * for the end of the file before it reads a line, so it adds the last line
+ * once more, and the entry after the last is the last again. The demo's
+ * tutdragon.m has the index of that extra entry.
  *
  * ouo b329347d wombat.c CScriptStringDB_Get, 0x00401381
  */
@@ -55,7 +70,7 @@ getstring(const Strings *db, int index)
 {
 	if (index == db->nstr && index > 0)
 		index--;
-	return db->str[index];
+	return index < db->nstr ? db->str[index] : NULL;
 }
 
 /*
@@ -95,21 +110,16 @@ findstring(const Strings *db, const char *s)
 }
 
 /*
- * addstring adds a copy of s and returns its index.
+ * addstring adds a copy of s and returns its index, or -1 if there are as
+ * many entries as an index can tell apart.
  */
 int
 addstring(Strings *db, const char *s)
 {
-	size_t n;
-
-	if (db->nstr == db->capstr) {
-		db->capstr = db->capstr > 0 ? 2 * db->capstr : 1024;
-		db->str = erealloc(db->str, db->capstr * sizeof db->str[0]);
-	}
-	n = strlen(s) + 1;
-	db->str[db->nstr] = erealloc(NULL, n);
-	memmove(db->str[db->nstr], s, n);
-	return db->nstr++;
+	if (db->nstr >= MAXENTRY)
+		return -1;
+	append(db, s);
+	return db->nstr - 1;
 }
 
 /*

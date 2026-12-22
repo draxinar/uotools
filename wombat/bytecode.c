@@ -7,7 +7,7 @@
  * number of one, two or four.
  */
 
-#include <stdio.h>
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -92,68 +92,94 @@ readnumber(const char *p, int type)
 }
 
 /*
- * readstring reads the T_STR tokens at p, which make one string, and
- * returns what follows them. The server drops the first byte of an entry,
- * and the last where another entry follows. It then drops a quote at the
- * end.
+ * isname reports whether an entry reads as a name in source text. The word
+ * default does in its place.
  */
-static const char *
-readstring(const char *p, const char *end, const Strings *db, Buf *text)
+static int
+isname(const char *s)
 {
-	const char *s;
+	size_t n;
+	int type;
 
-	while (typeat(p, end) == T_STR) {
-		s = getstring(db, get16(p + 2));
-		p += 4;
-		if (s != NULL && s[0] != '\0')
-			bputs(text, s + 1);
-		if (text->n > 0 &&
-		    (typeat(p, end) == T_STR || text->p[text->n-1] == '"'))
-			text->n--;
-	}
-	bputc(text, '\0');
-	return p;
+	n = 0;
+	while (isword((unsigned char)s[n]))
+		n++;
+	if (n == 0 || s[n] != '\0' || isdigit((unsigned char)s[0]))
+		return 0;
+	type = tokentype(s, n);
+	return type < 0 || type == TK_DEFAULT;
 }
 
 /*
- * readbytecode splits bytecode into tokens, up to a zero byte. It leaves
- * out T_OFFSET, which the server skips.
+ * readstring reads the T_STR tokens at *pp, which make one string, and moves
+ * *pp past them. It returns -1 if an entry is missing. The server drops the
+ * first byte of an entry, and the last where another entry follows. It then
+ * drops a quote at the end.
+ */
+static int
+readstring(const char **pp, const char *end, const Strings *db, Buf *text)
+{
+	const char *s;
+	int status;
+
+	status = 0;
+	while (typeat(*pp, end) == T_STR) {
+		s = getstring(db, get16(*pp + 2));
+		*pp += 4;
+		if (s == NULL)
+			status = -1;
+		else if (s[0] != '\0')
+			bputs(text, s + 1);
+		if (text->n > 0 &&
+		    (typeat(*pp, end) == T_STR || text->p[text->n-1] == '"'))
+			text->n--;
+	}
+	bputc(text, '\0');
+	return status;
+}
+
+/*
+ * readbytecode splits bytecode into tokens. It leaves out T_OFFSET, which
+ * the server skips. It returns -1 if the bytecode is damaged or belongs to
+ * another sdb.txt.
  *
  * ouo a281ab2c wombat_compile.c readToken, 0x004283E4
  */
-void
+int
 readbytecode(const Buf *in, const Strings *db, Script *s)
 {
-	const char *p, *end;
-	char unknown[16];
+	const char *p, *end, *next, *name;
 	Token *t;
 	Buf text;
-	int type;
+	int type, status;
 
-	p = in->p;
-	end = p + in->n;
-	while (end - p >= 2 && *p != '\0') {
+	status = 0;
+	end = in->p + in->n;
+	for (p = in->p; p < end; p = next) {
 		type = typeat(p, end);
-		if (type == T_OFFSET) {
-			p += 2;
-			continue;
+		if (type < 0) {
+			warn("%s: byte %ld: bad token", s->file,
+			    (long)(p - in->p));
+			return -1;
 		}
+		next = p + size(type);
+		if (type == T_OFFSET)
+			continue;
 		t = addtoken(s, type);
 		memset(&text, 0, sizeof text);
 		switch (type) {
-		case -1:
-			snprintf(unknown, sizeof unknown, "??0x%04X", get16(p));
-			bputs(&text, unknown);
-			bputc(&text, '\0');
-			t->type = T_ID;
+		case T_STR:
+			next = p;
+			status = readstring(&next, end, db, &text);
 			t->text = text.p;
 			break;
-		case T_STR:
-			p = readstring(p, end, db, &text);
-			t->text = text.p;
-			continue;
 		case T_ID:
-			bputs(&text, getstring(db, get16(p + 2)));
+			name = getstring(db, get16(p + 2));
+			if (name == NULL || !isname(name)) {
+				status = -1;
+				break;
+			}
+			bputs(&text, name);
 			bputc(&text, '\0');
 			t->text = text.p;
 			break;
@@ -163,8 +189,47 @@ readbytecode(const Buf *in, const Strings *db, Script *s)
 			t->val = readnumber(p, type);
 			break;
 		}
-		p += size(type);
+		if (status < 0) {
+			warn("%s: byte %ld: sdb.txt has no such %s", s->file,
+			    (long)(p - in->p),
+			    type == T_ID ? "name" : "string");
+			return -1;
+		}
 	}
+	return 0;
+}
+
+/*
+ * entry returns the index in db of a name or a string, which it adds if it
+ * has to. It returns -1 if there is no room for it.
+ */
+static int
+entry(const Script *s, const Token *t, Strings *db)
+{
+	const char *quote;
+	Buf b;
+	int index, max;
+
+	index = t->type == T_ID ? findname(db, t->text) :
+	    findstring(db, t->text);
+	if (index >= 0)
+		return index;
+	max = t->type == T_ID ? MAXNAME : MAXTEXT;
+	if (strlen(t->text) > (size_t)max) {
+		warn("%s:%d: more than %d characters", s->file, t->line, max);
+		return -1;
+	}
+	quote = t->type == T_ID ? "" : "\"";
+	memset(&b, 0, sizeof b);
+	bputs(&b, quote);
+	bputs(&b, t->text);
+	bputs(&b, quote);
+	bputc(&b, '\0');
+	index = addstring(db, b.p);
+	free(b.p);
+	if (index < 0)
+		warn("%s:%d: sdb.txt is full", s->file, t->line);
+	return index;
 }
 
 /*
@@ -216,46 +281,31 @@ writenumber(Buf *out, const Token *t, Ref *ref)
 }
 
 /*
- * writestring writes a string as the T_STR tokens at the reference, if they
- * make the same string, and as one token otherwise.
+ * copystring moves the reference past its T_STR tokens. It copies them if
+ * they make the string s, and reports whether they do.
  */
-static void
-writestring(Buf *out, const Token *t, Strings *db, Ref *ref)
+static int
+copystring(Buf *out, const char *s, const Strings *db, Ref *ref)
 {
 	const char *start;
 	Buf b;
-	int index, value;
+	int same;
 
-	value = tokens[T_STR].value[0];
+	start = ref->p;
 	memset(&b, 0, sizeof b);
-	if (typeat(ref->p, ref->end) == T_STR) {
-		start = ref->p;
-		value = get16(start);
-		ref->p = readstring(start, ref->end, db, &b);
-		if (strcmp(b.p, t->text) == 0) {
-			bput(out, start, ref->p - start);
-			free(b.p);
-			return;
-		}
-	}
-	index = findstring(db, t->text);
-	if (index < 0) {
-		b.n = 0;
-		bputc(&b, '"');
-		bputs(&b, t->text);
-		bputs(&b, "\"");
-		bputc(&b, '\0');
-		index = addstring(db, b.p);
-	}
+	same = readstring(&ref->p, ref->end, db, &b) == 0 &&
+	    ref->p > start && strcmp(b.p, s) == 0;
 	free(b.p);
-	put16(out, value);
-	put16(out, index);
+	if (same)
+		bput(out, start, ref->p - start);
+	return same;
 }
 
 /*
  * writebytecode writes a script, and adds its new names and strings to db.
+ * It returns -1 if there is no room for them.
  */
-void
+int
 writebytecode(const Script *s, Strings *db, const Buf *refbuf, Buf *out)
 {
 	const Token *t;
@@ -271,13 +321,14 @@ writebytecode(const Script *s, Strings *db, const Buf *refbuf, Buf *out)
 		writeoffsets(out, &ref);
 		switch (t->type) {
 		case T_STR:
-			writestring(out, t, db, &ref);
-			break;
+			if (copystring(out, t->text, db, &ref))
+				break;
+			/* fall through */
 		case T_ID:
-			index = findname(db, t->text);
+			index = entry(s, t, db);
 			if (index < 0)
-				index = addstring(db, t->text);
-			writetype(out, T_ID, &ref);
+				return -1;
+			writetype(out, t->type, &ref);
 			put16(out, index);
 			break;
 		case T_BYTE:
@@ -291,4 +342,5 @@ writebytecode(const Script *s, Strings *db, const Buf *refbuf, Buf *out)
 		}
 	}
 	writeoffsets(out, &ref);
+	return 0;
 }

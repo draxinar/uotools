@@ -5,6 +5,7 @@
  * ouo b329347d wombat.c g_TokenHasVariants, 0x0061131C
  */
 
+#include <ctype.h>
 #include <string.h>
 
 #include "wombat.h"
@@ -70,6 +71,15 @@ const Tokeninfo tokens[NTOKEN] = {
 	[T_DWORD] = { NULL, { 0x188F, 0x5D27, 0x7F5C, 0x01F7, 0x093B } },
 	[T_ID] = { NULL, { 0x3510, 0x0B9B, 0x06E9, 0x3B9E, 0x0B31 } },
 };
+
+/*
+ * isword reports whether c can stand in a name or a number.
+ */
+int
+isword(int c)
+{
+	return isalnum(c) || c == '_';
+}
 
 /*
  * tokentype returns the type of the token whose text is the n bytes at s,

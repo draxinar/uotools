@@ -122,6 +122,7 @@ struct Tokeninfo {
 
 extern const Tokeninfo tokens[NTOKEN];
 
+int isword(int c);
 int tokentype(const char *s, size_t n);
 
 /*
@@ -151,7 +152,10 @@ void freescript(Script *s);
  * The string database, sdb.txt.
  */
 enum {
-	MAXLINE = 1024, /* the server's buffer for a line */
+	MAXENTRY = 0x10000, /* an index has 16 bits */
+	MAXNAME = 127,      /* the server's buffer for a name has one more */
+	MAXLINE = 1024,     /* the server's buffer for a line */
+	MAXTEXT = MAXLINE - sizeof "\"\"\r\n",
 };
 
 typedef struct Strings Strings;
@@ -173,7 +177,7 @@ void freestrings(Strings *db);
 /*
  * The two forms of a script.
  */
-void readbytecode(const Buf *in, const Strings *db, Script *s);
-void writebytecode(const Script *s, Strings *db, const Buf *ref, Buf *out);
+int readbytecode(const Buf *in, const Strings *db, Script *s);
+int writebytecode(const Script *s, Strings *db, const Buf *ref, Buf *out);
 int readsource(const Buf *in, Script *s);
 void writesource(const Script *s, Buf *out);

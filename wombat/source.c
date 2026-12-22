@@ -74,15 +74,6 @@ isdeclaration(int type)
 	}
 }
 
-/*
- * isword reports whether c can stand in a name or a number.
- */
-static int
-isword(int c)
-{
-	return isalnum(c) || c == '_';
-}
-
 static void
 skipspace(Lexer *l)
 {
@@ -141,7 +132,7 @@ static int
 readstring(Lexer *l, Buf *text)
 {
 	for (l->p++; *l->p != '"'; l->p++) {
-		if (*l->p == '\0' || *l->p == '\r' || *l->p == '\n') {
+		if (*l->p == '\0' || *l->p == '\n') {
 			warn("%s:%d: string has no end", l->file, l->line);
 			return -1;
 		}

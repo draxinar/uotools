@@ -80,13 +80,12 @@ convert(int mode, const char *file, const Buf *in, const Buf *ref,
 
 	memset(&s, 0, sizeof s);
 	s.file = file;
-	status = 0;
 	if (mode == 'd')
-		readbytecode(in, db, &s);
+		status = readbytecode(in, db, &s);
 	else
 		status = readsource(in, &s);
 	if (status == 0 && mode == 'c')
-		writebytecode(&s, db, ref, out);
+		status = writebytecode(&s, db, ref, out);
 	else if (status == 0)
 		writesource(&s, out);
 	freescript(&s);

@@ -83,11 +83,51 @@ prints 10350000161f103502003207103502003d263d5d \
 prints 3d5d9e3a3d5db77e3d5dc2123d5d3d5d \
 	encode 'default { default } default if default default'
 
-# The server reads two bytes a token, whatever they spell.
-prints '??0x5254 ??0x555F ??0x4553' decode "$(printf TR_USE | od -An -tx1 | tr -d ' ')"
-
 # The server adds the last line of sdb.txt twice, so index 2 of 2 is "b".
 prints 'a = "b";' decode 10350000161f175d02003207
+
+# String tokens in a row make one string, which takes one token without -r.
+prints '"bb";' decode 175d01001d0a01003207
+prints 175d01001d0a01003207 encode '"bb";' 175d01001d0a01003207
+prints 175d0200f63b encode '"new";' 175d01001d0a0100f63b
+prints 175d02003207 encode '"bb";'
+
+# damaged offset message bytes: check what wombat says about bytecode.
+damaged() {
+	fails 1 "wombat: $tmp/in.m: byte $1: $2" decode "$3"
+}
+damaged 0 'bad token' "$(printf TR_USE | od -An -tx1 | tr -d ' ')"
+damaged 6 'bad token' 10350000161fbd17
+damaged 4 'bad token' 1035000016
+damaged 4 'sdb.txt has no such name' 3207320710350300
+damaged 4 'sdb.txt has no such name' 3207320710350100
+damaged 4 'sdb.txt has no such string' 32073207175d0100175d0300
+damaged 6 'bad token' 1035000032070010350000
+damaged 6 'bad token' 10350000320700
+printf 'b-c\n1a\n\nif\n' >"$tmp/sdb.txt"
+for i in 0 1 2 3; do
+	unhex "10350${i}00" >"$tmp/in.m"
+	fails 1 "wombat: $tmp/in.m: byte 0: sdb.txt has no such name" \
+		./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+done
+
+# An entry of sdb.txt fits the 1,024 bytes the server has for a line, or the
+# 128 for a name, and its index fits in 16 bits.
+long=$(printf '%01019d' 0)
+prints 175d02003207 encode "\"$long\";"
+is 'the longest line of sdb.txt' "$(wc -L <"$tmp/sdb.txt")" 1021
+fails 1 "wombat: $tmp/in.m:2: more than 1019 characters" \
+	encode $'\n'"\"0$long\";"
+long=$(printf 'a%0126d' 0)
+prints 103502003207 encode "$long;"
+fails 1 "wombat: $tmp/in.m:1: more than 127 characters" encode "a$long;"
+seq 65535 >"$tmp/sdb.txt"
+echo 'last;' >"$tmp/in.m"
+prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+is 'the last index' "$(bytes "$tmp/out.m")" 1035ffff3207
+echo 'next;' >"$tmp/in.m"
+fails 1 "wombat: $tmp/in.m:1: sdb.txt is full" \
+	./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 
 # A string takes an entry in quotes. The name bank has the letters of "an"
 # after its first, but the server would read it as "ank".
