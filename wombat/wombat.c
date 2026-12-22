@@ -748,7 +748,7 @@ emit_space(DecoderState *s)
 static int
 buf_append(char **buf, size_t *len, size_t *cap, const char *data, size_t n)
 {
-	if (*len + n + 1 > *cap) {
+	if (*buf == NULL || *len + n + 1 > *cap) {
 		size_t ncap;
 		char *nb;
 

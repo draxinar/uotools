@@ -1,12 +1,35 @@
 SUBDIRS = wombat
 
+# Build every tool.
 all:
 	@for d in $(SUBDIRS); do $(MAKE) -C $$d || exit; done
 
 clean:
 	@for d in $(SUBDIRS); do $(MAKE) -C $$d clean; done
 
+# Run every suite.
 test:
 	@for d in $(SUBDIRS); do echo "=== $$d ==="; $(MAKE) -C $$d test || exit; done
 
-.PHONY: all clean test
+# Run every suite with the address, leak and undefined behavior sanitizers.
+test-asan: clean
+	trap '$(MAKE) clean' EXIT; trap 'exit 1' HUP INT TERM; \
+	$(MAKE) test CC=gcc \
+		CFLAGS='$(SANFLAGS) $(ASAN) -fno-sanitize-recover=all' \
+		LDFLAGS='$(ASAN)'
+
+# Run every suite with the memory sanitizer, which only clang has.
+test-msan: clean
+	trap '$(MAKE) clean' EXIT; trap 'exit 1' HUP INT TERM; \
+	$(MAKE) test CC=clang CFLAGS='$(SANFLAGS) $(MSAN)' LDFLAGS='$(MSAN)'
+
+SANFLAGS = -std=c99 -O1 -g -fno-omit-frame-pointer
+ASAN = -fsanitize=address,undefined
+MSAN = -fsanitize=memory
+
+# Check the C files as .clang-tidy says, and the scripts with shellcheck.
+tidy:
+	clang-tidy --quiet $(wildcard */*.c) -- -std=c99
+	shellcheck $(wildcard */*.sh)
+
+.PHONY: all clean test test-asan test-msan tidy

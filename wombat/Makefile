@@ -2,11 +2,6 @@ CC ?= cc
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-ifdef ASAN
-CFLAGS += -fsanitize=address -fno-omit-frame-pointer -g
-LDFLAGS += -fsanitize=address
-endif
-
 BIN = wombat
 
 SRC = wombat.c main.c

@@ -1,0 +1,20 @@
+# clang-tidy's bug finders. The checks turned off fire on ordinary C:
+# void * conversions, int lengths and flags, parameters of one type,
+# parallel branches, a switch without a default, _POSIX_C_SOURCE, and
+# buffers sized from a file.
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  clang-diagnostic-*,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-narrowing-conversions,
+  -bugprone-reserved-identifier,
+  -bugprone-signed-bitwise,
+  -bugprone-switch-missing-default-case,
+  -bugprone-unhandled-code-paths,
+  -clang-analyzer-security.ArrayBound
+WarningsAsErrors: '*'
