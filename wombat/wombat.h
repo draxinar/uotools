@@ -107,6 +107,7 @@ struct CScriptStringDB {
 int CScriptStringDB_Load(CScriptStringDB *db, const char *path);
 const char *CScriptStringDB_Get(const CScriptStringDB *db, int index);
 int CScriptStringDB_Find(const CScriptStringDB *db, const char *s);
+int CScriptStringDB_FindString(const CScriptStringDB *db, const char *s);
 int CScriptStringDB_Add(CScriptStringDB *db, const char *s);
 int CScriptStringDB_Save(const CScriptStringDB *db, const char *path);
 void CScriptStringDB_Free(CScriptStringDB *db);

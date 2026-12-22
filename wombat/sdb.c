@@ -79,6 +79,27 @@ CScriptStringDB_Find(const CScriptStringDB *db, const char *s)
 }
 
 /*
+ * CScriptStringDB_FindString returns the index of an entry that the server
+ * reads as the string s, or -1. The server drops the first byte of an
+ * entry, whatever it is, and then a quote at the end.
+ */
+int
+CScriptStringDB_FindString(const CScriptStringDB *db, const char *s)
+{
+	size_t len, n;
+	int i;
+
+	len = strlen(s);
+	for (i = 0; i < db->count; i++) {
+		n = strlen(db->strings[i]);
+		if (n == len + 2 && db->strings[i][n-1] == '"' &&
+		    memcmp(db->strings[i] + 1, s, len) == 0)
+			return i;
+	}
+	return -1;
+}
+
+/*
  * CScriptStringDB_Add adds a copy of s and returns its index, or -1 if it
  * cannot.
  */

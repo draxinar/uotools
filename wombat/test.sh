@@ -59,6 +59,14 @@ prints '??0x5254 ??0x555F ??0x4553' decode "$(printf TR_USE | od -An -tx1 | tr -
 # The server adds the last line of sdb.txt twice, so index 2 of 2 is "b".
 prints 'a = "b";' decode 10350000161f175d02003207
 
+# A string takes an entry in quotes. The name bank has the letters of "an"
+# after its first, but the server would read it as "ank".
+printf 'bank\n"an "\n' >"$tmp/sdb.txt"
+echo 'a = "an";' >"$tmp/in.m"
+prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+is 'a string beside a name with its letters' \
+	"$(cat "$tmp/sdb.txt")" $'bank\n"an "\na\n"an"'
+
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'
 // top of the file

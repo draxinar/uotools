@@ -1102,29 +1102,8 @@ emit_str(FILE *f, CScriptStringDB *db, const char *str, RefBin *ref)
 		v = g_TokenVariants[T_STR][0];
 	}
 
-	/*
-	 * Find an SDB entry where the inner content matches str.
-	 * SDB entries are stored with surrounding quotes (e.g. "teleport").
-	 * The binary's T_STR handler does str + 1 to skip the first char.
-	 */
-	for (idx = 0; idx < db->count; idx++) {
-		int elen;
-		if (db->strings[idx] == NULL)
-			continue;
-		elen = strlen(db->strings[idx]);
-		if (elen < 2)
-			continue;
-		if (elen - 2 == slen &&
-		        strncmp(str, db->strings[idx] + 1, slen) == 0) {
-			sdbidx = (uint16_t)idx;
-			fwrite(&v, 2, 1, f);
-			fwrite(&sdbidx, 2, 1, f);
-			return;
-		}
-	}
-
-	/* String not found as a whole - add a new quoted SDB entry. */
-	{
+	idx = CScriptStringDB_FindString(db, str);
+	if (idx < 0) {
 		char *quoted = malloc(slen + 3);
 		if (quoted == NULL) {
 			fprintf(stderr, "wombat: cannot allocate SDB string\n");
@@ -1141,10 +1120,10 @@ emit_str(FILE *f, CScriptStringDB *db, const char *str, RefBin *ref)
 			        "wombat: cannot add SDB string: \"%s\"\n", str);
 			return;
 		}
-		sdbidx = (uint16_t)idx;
-		fwrite(&v, 2, 1, f);
-		fwrite(&sdbidx, 2, 1, f);
 	}
+	sdbidx = (uint16_t)idx;
+	fwrite(&v, 2, 1, f);
+	fwrite(&sdbidx, 2, 1, f);
 }
 
 /*
