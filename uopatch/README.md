@@ -46,10 +46,72 @@ changes gets the case that the patch has. Its new version is first written as
 `file.tmp`, and then takes its place, also if that is a symbolic link. A link
 to a folder is followed.
 
+## uochain
+
+uochain brings a client to any later version, by all the patches in between,
+or saves the versions on the way.
+
+```
+uochain dir tree ...
+uochain [-v] -V version dir tree ...
+uochain [-v] -c outdir [-V version] dir tree ...
+uochain [-v] -s outdir [-V version] dir tree ...
+
+  -c outdir    save every client.exe as outdir/client_<version>.exe
+  -s outdir    save what each patch changes as outdir/<version>/<file>
+  -v           print what becomes of each file
+  -V version   stop at this version, by default the last one in reach
+```
+
+dir is the directory of a client, and each tree is one with patches. Without
+options, uochain lists the versions in reach. With `-V` alone it patches dir.
+With `-c` and `-s` it only reads dir, and `-c` needs no more there than
+`client.exe`.
+
+For example, from The Second Age on:
+
+```
+$ uochain ~/t2a GOLD | head -n 2
+1.25.35g   Win32_UO_Gold 1  GOLD/gold_win32_1-25-35g.rtp
+1.25.35h   Win32_UO_Gold 2  GOLD/gold_win32_1-25-35h.rtp
+$ uochain -V 2.0.8 ~/t2a GOLD
+$ uochain -c clients ~/t2a GOLD AOS2D UOSA
+```
+
+The patches go by component and number, as their `.pat` files say, because
+their names can mislead: 2.0.0e1 came after 2.0.0f and took it back. If two
+trees have the same patch, the first one counts. The file `verinfo` in dir has
+the numbers of the last patches, and uochain keeps it up to date. If it is
+missing or does not agree with `client.exe`, the way starts with the patch
+that made this `client.exe`.
+
+A client can also change to another component, at the patch there that makes
+or updates the same `client.exe`. Win32_AOS2D follows on 4.0.9b of
+Win32_UO_Gold that way. A client that changes later gets no files from the
+patches that it passes over.
+
+A few patches leave their last steps to the client, which takes them when it
+starts: the file `patpat.def` tells it to put a new `uopatch.exe` in place,
+and which number `verinfo` gets. uochain does that itself.
+
+A file that is missing or another version than the patches need stays as it
+is. uochain names it at the end and exits with status 1. The patches of a
+component end at one that is damaged or has lost its `.rtp` file, or at the one
+after a gap, which starts from another `client.exe`. uochain names it as well.
+If it is on the way to the version of `-V`, uochain changes nothing, even where
+another component leads around it, since the client would lack files.
+
+If uochain is interrupted, it goes on from there the next time, to the same
+version or a later one. After a power cut, start again with a fresh copy of
+dir: files of the last minute can be empty.
+
+In this directory, `make test-trees` rebuilds every client from 1.25.35g to
+7.0.24.2 out of the patches of the mirror, 2.8 GB. It needs curl and bsdtar.
+
 ## The original library
 
-`librtp.a` holds the code for other programs, with its functions in `rtp.h`.
-It follows the disassembly of the client's `patchw32.dll`, and
+`librtp.a` holds the code for other programs, with its functions in `rtp.h`
+and `catalog.h`. It follows the disassembly of the client's `patchw32.dll`, and
 the comments give the address of each original function. In this directory,
 `make test-dll` applies the same patches with uortp and with that library, and
 compares the files and their dates. It needs wine, the 32-bit gcc of mingw, curl

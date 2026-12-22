@@ -147,6 +147,23 @@ for set; do
 		mirror dll PatchServer/UOPatch-1.0%20by%20StaticZ.zip \
 			dc888541943f858efd15cd9d8ea9ef0c67febd17c9119c83dff56cd0030ac630
 		;;
+	# all of Origin's patches, a tree for each line of the client, 2.8 GB
+	gold)
+		mirror gold GOLD/0_Patches_GOLD.rar \
+			15506f55e47c7599e16cb14437887dca5b76ff74a529957691d1740488ffc3e8
+		;;
+	aos2d)
+		mirror aos2d AOS2D/0_Patches_AOS2D.rar \
+			31624d26fb7e5b5f066518854f3ffa3d2cc544cb027f837b8c67ad9ec15cedb1
+		;;
+	uoml)
+		mirror uoml UOML/0_Patches_UOML.zip \
+			92e69e67364fd1644b2f9e982016073e21e072a4e251fb816edb11faaf3d758c
+		;;
+	uosa)
+		mirror uosa UOSA/0_Patches_UOSA.rar \
+			04d4cdca9502713661272bd35822c07203fc97ebd51523f42887589f74dcc47e
+		;;
 	*)
 		echo "testdata.sh: $set: no such set" >&2
 		exit 2

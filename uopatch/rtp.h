@@ -55,6 +55,7 @@ struct Rtp {
 	void *map;       /* the file that rtp_open mapped into memory */
 	size_t nmap;
 	const char *err; /* why the last call failed */
+	const char *errpath; /* the file that rtp_apply failed on, or NULL */
 };
 
 int rtp_open(Rtp *r, const char *path);
@@ -88,3 +89,4 @@ void rtp_report(const RtpEntry *e, int status);
 uint8_t *rtp_readfile(const char *path, size_t *n);
 int rtp_writefile(const char *path, const uint8_t *p, size_t n, int64_t date);
 char *rtp_findfile(const char *dir, const char *path);
+int rtp_hasext(const char *path, const char *ext);

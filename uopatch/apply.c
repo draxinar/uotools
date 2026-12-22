@@ -116,6 +116,19 @@ rtp_writefile(const char *path, const uint8_t *p, size_t n, int64_t date)
 }
 
 /*
+ * rtp_hasext reports whether a path ends with an extension, in any case.
+ */
+int
+rtp_hasext(const char *path, const char *ext)
+{
+	size_t n, next;
+
+	n = strlen(path);
+	next = strlen(ext);
+	return n >= next && strcasecmp(path + n - next, ext) == 0;
+}
+
+/*
  * fixcase puts in place of name, the last part of the path file, the name of
  * a file in the same folder that differs from it in case only. It returns -1 if
  * it cannot read the folder.
@@ -269,8 +282,10 @@ put(Rtp *r, const RtpEntry *e, char *path, const uint8_t *p, int dated)
 
 	date = dated ? rtp_date(&e->new) : -1;
 	if (rtp_writefile(path, p, e->new.size, date) != 0 ||
-	    recase(path, e->path) != 0)
+	    recase(path, e->path) != 0) {
 		r->err = strerror(errno);
+		r->errpath = path;
+	}
 }
 
 /*
@@ -278,7 +293,8 @@ put(Rtp *r, const RtpEntry *e, char *path, const uint8_t *p, int dated)
  * They can be the same one. The file gets the date in the patch if dated is
  * set. If to has the name in the patch in another case, the name changes, in
  * the string as well. It returns what rtp_check tells, or -1 if it cannot. If
- * to is not what the patch wants it to be, r->err is the reason, or else NULL.
+ * to is not what the patch wants it to be, r->err is the reason, or else NULL,
+ * and r->errpath is the file at fault, or NULL if it is the patch.
  */
 int
 rtp_apply(Rtp *r, const RtpEntry *e, const char *from, char *to, int dated)
@@ -289,6 +305,7 @@ rtp_apply(Rtp *r, const RtpEntry *e, const char *from, char *to, int dated)
 	int status;
 
 	r->err = NULL;
+	r->errpath = from;
 	old = rtp_readfile(from, &n);
 	if (old != NULL)
 		rtp_hash(&f, old, n);
@@ -305,12 +322,16 @@ rtp_apply(Rtp *r, const RtpEntry *e, const char *from, char *to, int dated)
 		if (e->type != RTP_DELETE && strcmp(from, to) != 0)
 			put(r, e, to, old, dated);
 	} else if (e->type == RTP_DELETE) {
-		if (remove(to) != 0 && errno != ENOENT)
+		if (remove(to) != 0 && errno != ENOENT) {
 			r->err = strerror(errno);
+			r->errpath = to;
+		}
 	} else {
 		new = rtp_make(r, e, old);
 		if (new != NULL)
 			put(r, e, to, new, dated);
+		else
+			r->errpath = NULL;
 		free(new);
 	}
 	free(old);

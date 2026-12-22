@@ -1,5 +1,5 @@
 /*
- * util.c: print messages, lock directories, and stop when memory runs out.
+ * util.c: messages, strings, names and locks for the programs.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -64,6 +64,38 @@ check(void *p)
 	if (p == NULL)
 		error("cannot go on: %s", strerror(errno));
 	return p;
+}
+
+/*
+ * format returns the string that printf would print, for the caller to free.
+ */
+char *
+format(const char *fmt, ...)
+{
+	va_list ap;
+	char *s;
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(NULL, 0, fmt, ap);
+	va_end(ap);
+	if (n < 0)
+		error("cannot go on: %s", strerror(errno));
+	s = check(malloc((size_t)n + 1));
+	va_start(ap, fmt);
+	vsnprintf(s, (size_t)n + 1, fmt, ap);
+	va_end(ap);
+	return s;
+}
+
+/*
+ * isfilename reports whether a name is that of a file, without folders.
+ */
+int
+isfilename(const char *name)
+{
+	return name[0] != '\0' && name[0] != '.' &&
+	    strpbrk(name, "/\\") == NULL;
 }
 
 /*

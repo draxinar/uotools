@@ -3,14 +3,14 @@ AR ?= ar
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = uortp
+BIN = uochain uortp
 LIB = librtp.a
 TESTBIN = mkrtp
-TESTS = uortp-test.sh
+TESTS = uochain-test.sh uortp-test.sh
 
-LIBSRC = apply.c diff.c huff.c rtp.c
-SRC = $(LIBSRC) mkrtp.c uortp.c util.c
-HDR = pack.h rtp.h util.h
+LIBSRC = apply.c catalog.c diff.c huff.c rtp.c verinfo.c
+SRC = $(LIBSRC) mkrtp.c patpat.c uochain.c uortp.c util.c
+HDR = catalog.h pack.h patpat.h rtp.h util.h
 LIBOBJ = $(LIBSRC:.c=.o)
 OBJ = $(SRC:.c=.o)
 FUZZFLAGS = -std=c99 -O1 -g -fsanitize=fuzzer,address,undefined \
@@ -22,7 +22,9 @@ FUZZTIME = 60
 all: $(BIN)
 
 $(BIN) $(TESTBIN): %: %.o util.o $(LIB)
-	$(CC) $(LDFLAGS) -o $@ $< util.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $(filter %.o,$^) $(LIB)
+
+uochain: patpat.o
 
 $(LIB): $(LIBOBJ)
 	$(AR) rcs $@ $(LIBOBJ)
@@ -37,6 +39,10 @@ test: $(TESTS)
 
 $(TESTS): $(BIN) $(TESTBIN)
 	@./$@
+
+# Rebuild every client from the patches of the mirror, 2.8 GB.
+test-trees: $(BIN)
+	@./trees-test.sh
 
 # Compare uortp with the original library, under wine. DLL can name another
 # patchw32.dll than version 7.00, DIR an installation of the client, and
@@ -59,4 +65,4 @@ fuzz: fuzz.c $(LIBSRC) $(HDR) mkrtp
 		>rtp-fuzz.log 2>&1 || { tail -n 50 rtp-fuzz.log; exit 1; }
 	@echo ok rtp-fuzz
 
-.PHONY: all clean test test-dll fuzz $(TESTS)
+.PHONY: all clean test test-trees test-dll fuzz $(TESTS)

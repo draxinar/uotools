@@ -12,6 +12,11 @@ file() {
 	TZ=UTC touch -d "${3-2001-02-03 04:05:06}" "$1"
 }
 
+# dated path: print the date of a file in UTC.
+dated() {
+	TZ=UTC date -r "$1" '+%Y-%m-%d %H:%M:%S'
+}
+
 # tree dir: print the name and the contents of every file in dir.
 tree() {
 	(cd "$1" && find . -type f -printf '%P=' -exec cat {} \; -printf '\n' |
@@ -65,6 +70,47 @@ sample() {
 nosteps() {
 	head -c 24 "$tmp/sample.rtp" && printf '\0\0' &&
 		tail -c +31 "$tmp/sample.rtp"
+}
+
+# patch name numbers file old new ...: make $tmp/name.rtp, and its .pat file
+# with the numbers. The contents of a file are the name of its version.
+patch() {
+	local path=$tmp/$1 pat=$2 args=() v
+
+	shift 2
+	while [ $# -gt 0 ]; do
+		args+=("$1")
+		for v in "$2" "$3"; do
+			if [ "$v" != - ]; then
+				file "$tmp/v/$v" "$v"
+				v=$tmp/v/$v
+			fi
+			args+=("$v")
+		done
+		shift 3
+	done
+	mkdir -p "$(dirname "$path")"
+	./mkrtp "${args[@]}" >"$path.rtp"
+	printf %b "$pat" >"$path.pat"
+}
+
+# disc: make $tmp/disc, a client that the patches start from.
+disc() {
+	rm -rf -- "$tmp/disc"
+	file "$tmp/disc/CLIENT.EXE" c0
+	file "$tmp/disc/art.mul" a0
+	file "$tmp/disc/login.cfg" l0
+	verinfo 'Win32_UO_Shared 0\r\nWin32_UO_Gold 0\r\n\r\n'
+}
+
+# verinfo numbers: write the numbers of $tmp/disc.
+verinfo() {
+	printf %b "$1" >"$tmp/disc/Verinfo"
+}
+
+# files dir: print the files in dir, except for its verinfo files.
+files() {
+	tree "$1" | grep -aiv '^\(.*/\)\?verinfo=\|^Win32_\|^.\?$'
 }
 
 # cases command: make a patch of each case below, and run the command with the

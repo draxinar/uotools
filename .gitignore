@@ -3,6 +3,7 @@
 *.o
 /testdata
 /uopatch/mkrtp
+/uopatch/uochain
 /uopatch/uortp
 /wombat/wombat
 *-fuzz
