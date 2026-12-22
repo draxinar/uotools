@@ -442,8 +442,7 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 
 	switch (toktype) {
 	case SM_SEMI:
-		if (s->paren_depth == 0)
-			flush_nl(s);
+		flush_nl(s);
 		flush_indent(s);
 		fputs(";", fout);
 		if (s->paren_depth == 0)
@@ -515,6 +514,7 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 		break;
 
 	case SM_RPAREN:
+		flush_nl(s);
 		flush_indent(s);
 		/* Space before ) after type keywords
 		 * (unnamed params in forward decls) or
@@ -532,6 +532,7 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 		break;
 
 	case SM_COMMA:
+		flush_nl(s);
 		flush_indent(s);
 		/* Space before , after type keywords
 		 * (unnamed params in forward decls). */
@@ -546,6 +547,7 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 		break;
 
 	case SM_LBRACKET:
+		flush_nl(s);
 		flush_indent(s);
 		fputs("[", fout);
 		s->prev = SM_LBRACKET;
@@ -553,6 +555,7 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 		break;
 
 	case SM_RBRACKET:
+		flush_nl(s);
 		flush_indent(s);
 		fputs("]", fout);
 		s->prev = SM_RBRACKET;
@@ -561,6 +564,7 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 
 	case OP_INC:
 	case OP_DEC:
+		flush_nl(s);
 		flush_indent(s);
 		fputs(text, fout);
 		s->prev = toktype;
@@ -590,8 +594,11 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 	case OP_LOGAND:
 	case OP_LOGOR:
 	case OP_XOR:
+		flush_nl(s);
 		flush_indent(s);
-		fprintf(fout, " %s", text);
+		if (s->col > 0)
+			fputc(' ', fout);
+		fputs(text, fout);
 		s->prev = toktype;
 		s->col = 1;
 		break;

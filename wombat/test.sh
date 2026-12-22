@@ -80,6 +80,11 @@ int a=10;
 int c = a /* inside an expression */ / b;
 webBrowse( this,"http://www.owo.com/" );// // not in the string
 if(c>0){barkTo(this,user,"say \"ok\"");}else{return(1);}
+c = a // before an operator
++b;
+c = f(a // before a comma
+,b // before a parenthesis
+);
 return(0);
 }
 // the end
@@ -96,13 +101,18 @@ trigger use {
 	int b = 0x02;
 	int c = a
 	/* inside an expression */
-	 / b;
+	/ b;
 	webBrowse(this, "http://www.owo.com/"); // // not in the string
 	if (c > 0x00) {
 		barkTo(this, user, "say \"ok\"");
 	} else {
 		return(0x01);
 	}
+	c = a // before an operator
+	+ b;
+	c = f(a // before a comma
+	, b // before a parenthesis
+	);
 	return(0x00);
 }
 // the end
