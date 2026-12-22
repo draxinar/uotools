@@ -1,25 +1,32 @@
-#  UO Tools
+# UO Tools
 
-Tools for working with Ultima Online data formats.
+[![CI](https://github.com/draxinar/uotools/actions/workflows/ci.yml/badge.svg)](https://github.com/draxinar/uotools/actions/workflows/ci.yml)
 
-## Tools
+Tools for the data files of Ultima Online and of its 1998 demo server.
+[ouo](https://github.com/draxinar/ouo) is that server in C, and
+[rundir](https://github.com/draxinar/rundir) has its data.
 
-- [wombat](wombat/) - encoder/decoder for Wombat scripting language
+- [wombat](wombat/): decode, encode and format Wombat scripts
 
 ## Build
 
-```
-make
-```
-
-## Test
+The tools are written in C99 and bash, for Linux with GNU make.
 
 ```
-make test
+make             build every tool in its directory
+make test        run every suite
+make test-asan   run them with the address and undefined behavior sanitizers
+make test-msan   run them with the memory sanitizer
+make fuzz        feed random files to the readers
+make tidy        check the code with clang-tidy and shellcheck
 ```
 
-The suites read real game data. `scripts/testdata.sh` downloads it into
-`testdata/` on the first run and keeps it there.
+The suites read real game files. `scripts/testdata.sh` downloads them with git
+into `testdata/` on the first run and keeps them there.
 
-`make test-asan` and `make test-msan` run the suites with the sanitizers of
-gcc and clang. `make tidy` runs clang-tidy and shellcheck.
+Some functions are copies of those in ouo, and their comments say which.
+`scripts/sync.sh ouodir` lists what has changed there since.
+
+## License
+
+[MIT](LICENSE)
