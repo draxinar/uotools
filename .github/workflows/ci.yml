@@ -16,14 +16,6 @@ jobs:
 
       - uses: actions/checkout@v6
 
-      - uses: actions/checkout@v6
-        with:
-          repository: draxinar/uodemo
-          path: uodemo
-
-      - name: Stage testdata from checked-out uodemo
-        run: ln -s "$GITHUB_WORKSPACE/uodemo/rundir" "$GITHUB_WORKSPACE/wombat/testdata"
-
       - name: Build
         run: make
 

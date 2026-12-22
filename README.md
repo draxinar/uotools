@@ -17,3 +17,6 @@ make
 ```
 make test
 ```
+
+The suites read real game data. `scripts/testdata.sh` downloads it into
+`testdata/` on the first run and keeps it there.

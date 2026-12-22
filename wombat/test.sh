@@ -4,9 +4,9 @@
 #
 # Usage: ./test.sh [-h] [scriptdir] [sdb.txt] [refdir]
 #
-# Downloads test data from https://github.com/draxinar/uodemo on first
-# run if testdata/ is missing. The actual work is then a bulk
-# decode -> encode-with-ref -> decode -> encode-with-ref pipeline run
+# Without arguments it tests the scripts of the 1998 demo server, which
+# scripts/testdata.sh fetches on the first run. The actual work is then a
+# bulk decode -> encode-with-ref -> decode -> encode-with-ref pipeline run
 # via ./convert.sh, followed by per-file sha1/diff/cmp checks against
 # the originals and a no-reference fixpoint loop that exercises the
 # default-variant encode path directly through the wombat binary.
@@ -25,37 +25,10 @@ esac
 
 WOMBAT="$(dirname "$0")/wombat"
 CONVERT="$(dirname "$0")/convert.sh"
-TESTDATA="$(dirname "$0")/testdata"
-REPO_URL="https://github.com/draxinar/uodemo"
+TESTDATA="$(dirname "$0")/../testdata/scripts/rundir"
 
-# Download test data if missing
-download_testdata() {
-	echo "=== Downloading test data ==="
-	echo "  repo: $REPO_URL"
-
-	local tmpdir
-	tmpdir=$(mktemp -d "/tmp/wombat-dl.XXXXXX")
-	trap 'rm -rf "$tmpdir"' RETURN
-
-	if command -v git >/dev/null 2>&1; then
-		git clone --depth 1 --filter=blob:none --sparse \
-			"$REPO_URL" "$tmpdir/uodemo" 2>&1
-		(cd "$tmpdir/uodemo" && git sparse-checkout set rundir/scripts rundir/scripts.wombat) 2>&1
-	else
-		echo "error: git is required to download test data" >&2
-		exit 1
-	fi
-
-	mkdir -p "$TESTDATA"
-	cp -r "$tmpdir/uodemo/rundir/scripts" "$TESTDATA/scripts"
-	cp -r "$tmpdir/uodemo/rundir/scripts.wombat" "$TESTDATA/scripts.wombat"
-
-	echo "  downloaded to $TESTDATA"
-	echo
-}
-
-if [ ! -d "$TESTDATA/scripts" ] || [ ! -f "$TESTDATA/scripts/sdb.txt" ]; then
-	download_testdata
+if [ $# -eq 0 ]; then
+	"$(dirname "$0")/../scripts/testdata.sh" scripts
 fi
 
 SCRIPTDIR="${1:-$TESTDATA/scripts}"
@@ -83,6 +56,10 @@ echo "  scripts: $SCRIPTDIR"
 echo "  sdb:     $SDB"
 echo "  ref:     $REFDIR"
 echo
+
+# The encoder adds new strings to its database, so give it a copy.
+cp "$SDB" "$TMPDIR/sdb.txt"
+SDB="$TMPDIR/sdb.txt"
 
 sdb_sha_before=$(sha1sum "$SDB" | cut -d' ' -f1)
 
