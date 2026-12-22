@@ -1,6 +1,7 @@
 /*
  * fuzz.c: a libFuzzer target for the readers. A save that a reader accepts
- * has to stay the same from text to the files of the server and back.
+ * has to stay the same from text to the files of the server and back, and the
+ * references in its strings have to be inside them.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -10,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ref.h"
 #include "save.h"
 #include "util.h"
 
@@ -81,15 +83,45 @@ throughfiles(const Save *s)
 }
 
 /*
+ * testrefs checks the references of an object.
+ */
+static void
+testrefs(const Object *o)
+{
+	Ref *p;
+	Refs r;
+	int i;
+
+	r.ref = NULL;
+	for (i = 0; i < o->nstr; i++) {
+		findrefs(&r, o->str[i]);
+		for (p = r.ref; p < r.ref + r.n; p++) {
+			if (p->id == 0 || p->at < o->str[i] || p->len == 0 ||
+			    p->len > strlen(p->at) ||
+			    p->name < o->str[i] ||
+			    p->namelen > strlen(p->name))
+				abort();
+		}
+	}
+	free(r.ref);
+}
+
+/*
  * testsave checks that a save stays the same, and frees it.
  */
 static void
 testsave(Save *s)
 {
 	Save *t, *u;
+	Object *o;
 	char *again, *text;
+	int i;
 
 	if (s != NULL && s->nblock <= MAXTRY) {
+		for (i = 0; i < s->nblock; i++) {
+			for (o = s->block[i].first; o != NULL; o = o->next)
+				testrefs(o);
+		}
 		text = astext(s);
 		t = throughtext(text);
 		u = throughfiles(t);

@@ -3,8 +3,8 @@ AR ?= ar
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 
 LIB = libuo.a
-SRC = map.c save.c util.c
-HDR = map.h save.h util.h
+SRC = map.c ref.c save.c util.c
+HDR = map.h ref.h save.h util.h
 OBJ = $(SRC:.c=.o)
 FUZZFLAGS = -std=c99 -O1 -g -fsanitize=fuzzer,address,undefined \
 	-fno-sanitize-recover=all
@@ -30,7 +30,9 @@ test: all
 # on. It leaves an input that fails in crash-*.
 fuzz: fuzz.c $(SRC) $(HDR)
 	clang $(FUZZFLAGS) -o lib-fuzz fuzz.c $(SRC)
-	printf 'total 3\nblock 1\n@=D\nid=7\n\ta\nend\n' >lib-fuzz.text
+	printf '%s\n' 'total 3' 'block 1' '@=D' id=7 '	a' \
+		'wom_var=lis a 2 obj 1 loc 1 2 3' 'followObjs=1 2 3' \
+		'wom_scr=a 2 obj b 1 lis c 1 ust 61' end >lib-fuzz.text
 	printf '\1\0\0\0\0\16\0\0\0\0\0\0\0@=D\0id=7\0\0end\0' >lib-fuzz.files
 	@./lib-fuzz -max_total_time=$(FUZZTIME) -close_fd_mask=2 \
 		-seed_inputs=lib-fuzz.text,lib-fuzz.files \

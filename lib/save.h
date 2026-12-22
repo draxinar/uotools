@@ -64,7 +64,15 @@ Save *newsave(int nblock);
 void freesave(Save *s);
 void freeobject(Object *o);
 void putobject(Save *s, int block, Object *o);
+size_t countobjects(const Save *s);
+void insertstring(Object *o, int i, char *s);
 void addstring(Object *o, char *s);
+int getkind(const Object *o);
+int iskinds(const char *s);
+int isitem(const Object *o);
+const char *getvalue(const Object *o, const char *key);
+long long getnumber(const Object *o, const char *key);
+int getplace(const Object *o, int *x, int *y, int *z);
 Save *parsesave(const uint8_t *idx, size_t nidx, const uint8_t *dat,
     size_t ndat, const char *name);
 Save *readsave(const char *idxpath, const char *datpath);

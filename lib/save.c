@@ -69,14 +69,45 @@ freesave(Save *s)
 }
 
 /*
- * addstring adds a string, which malloc made, to an object. It is freed with
- * the object.
+ * countobjects returns the number of objects in a save.
+ */
+size_t
+countobjects(const Save *s)
+{
+	const Object *o;
+	size_t n;
+	int i;
+
+	n = 0;
+	for (i = 0; i < s->nblock; i++) {
+		for (o = s->block[i].first; o != NULL; o = o->next)
+			n++;
+	}
+	return n;
+}
+
+/*
+ * insertstring puts a string, which malloc made, in front of string i of an
+ * object. It is freed with the object.
+ */
+void
+insertstring(Object *o, int i, char *s)
+{
+	int j;
+
+	o->str = grow(o->str, (size_t)o->nstr, sizeof o->str[0]);
+	for (j = o->nstr++; j > i; j--)
+		o->str[j] = o->str[j - 1];
+	o->str[i] = s;
+}
+
+/*
+ * addstring puts a string behind those of an object, as insertstring does.
  */
 void
 addstring(Object *o, char *s)
 {
-	o->str = grow(o->str, (size_t)o->nstr, sizeof o->str[0]);
-	o->str[o->nstr++] = s;
+	insertstring(o, o->nstr, s);
 }
 
 /*
@@ -109,6 +140,85 @@ addobject(Save *s, int block, const char *kind)
 	addstring(o, format("%s", kind));
 	putobject(s, block, o);
 	return o;
+}
+
+/*
+ * getvalue returns the value of a property, or NULL if the object lacks it.
+ */
+const char *
+getvalue(const Object *o, const char *key)
+{
+	size_t len;
+	int i;
+
+	len = strlen(key);
+	for (i = 1; i < o->nstr; i++) {
+		if (strncmp(o->str[i], key, len) == 0 && o->str[i][len] == '=')
+			return o->str[i] + len + 1;
+	}
+	return NULL;
+}
+
+/*
+ * getkind returns the letter of the kind of an object.
+ */
+int
+getkind(const Object *o)
+{
+	return toupper((unsigned char)o->str[0][2]);
+}
+
+/*
+ * iskinds reports whether a string has letters of kinds and nothing else.
+ */
+int
+iskinds(const char *s)
+{
+	return *s != '\0' && s[strspn(s, "BCDEGMNPSWXZ")] == '\0';
+}
+
+/*
+ * isitem reports whether an object is an item. The others are people, animals
+ * and eggs.
+ */
+int
+isitem(const Object *o)
+{
+	return strchr("BCDWXZ", getkind(o)) != NULL;
+}
+
+/*
+ * getnumber returns the value of a property that is a number, or 0 if the
+ * object lacks it.
+ */
+long long
+getnumber(const Object *o, const char *key)
+{
+	const char *v;
+
+	v = getvalue(o, key);
+	return v != NULL ? strtoll(v, NULL, 10) : 0;
+}
+
+/*
+ * getplace sets x, y and z to the place of an object, whose numbers have 16
+ * bits on the server. It returns -1 if the object is in a container.
+ *
+ * ouo a281ab2c dynamic.c LoadDynamic0_ParseBlock, 0x004C9184
+ */
+int
+getplace(const Object *o, int *x, int *y, int *z)
+{
+	const char *loc;
+	char *end;
+
+	loc = getvalue(o, "loc");
+	if (loc == NULL || getnumber(o, "cont") != 0)
+		return -1;
+	*x = (uint16_t)strtol(loc, &end, 10);
+	*y = (uint16_t)strtol(end, &end, 10);
+	*z = (int16_t)strtol(end, NULL, 10);
+	return 0;
 }
 
 /*

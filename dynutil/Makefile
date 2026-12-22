@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = dynremap
+BIN = dynremap dynstrip
 LIB = ../lib/libuo.a
 TESTS = $(BIN:=-test.sh)
 
@@ -13,7 +13,7 @@ all: $(BIN)
 $(BIN): %: %.o $(LIB)
 	$(CC) $(LDFLAGS) -o $@ $< $(LIB)
 
-%.o: %.c ../lib/map.h ../lib/save.h ../lib/util.h
+%.o: %.c ../lib/map.h ../lib/ref.h ../lib/save.h ../lib/util.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 # The makefile of the library knows whether it is up to date.

@@ -4,6 +4,7 @@
 /testdata
 /dynconv/dynconv
 /dynutil/dynremap
+/dynutil/dynstrip
 /uopatch/mkrtp
 /uopatch/serve
 /uopatch/uochain
