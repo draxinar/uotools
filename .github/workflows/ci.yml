@@ -12,7 +12,7 @@ jobs:
     container: fedora:latest
     steps:
       - name: Install toolchain
-        run: dnf install -y git gcc make diffutils grep findutils perl-Digest-SHA clang-tools-extra
+        run: dnf install -y git gcc make diffutils grep findutils perl-Digest-SHA
 
       - uses: actions/checkout@v6
 

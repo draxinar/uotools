@@ -24,10 +24,7 @@ $(BIN): $(OBJ)
 clean:
 	rm -f $(OBJ) $(BIN)
 
-format:
-	clang-format -i $(SRC) $(HDR)
-
 test: $(BIN)
 	./test.sh
 
-.PHONY: all clean format test
+.PHONY: all clean test
