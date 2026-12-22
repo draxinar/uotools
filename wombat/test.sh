@@ -21,6 +21,18 @@ encode() {
 	./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && bytes "$tmp/out.m"
 }
 
+# decode bytes: decode bytes, given in hexadecimal, against the strings a
+# and "b", and print the source text.
+decode() {
+	local i
+
+	printf 'a\n"b"\n' >"$tmp/sdb.txt"
+	for ((i = 0; i < ${#1}; i += 2)); do
+		printf '%b' "\\x${1:i:2}"
+	done >"$tmp/in.m"
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
+}
+
 # Every token of the server has five values, and the encoder takes the
 # first. Integers keep the width of their source.
 small='inherits a;
@@ -40,6 +52,9 @@ prints "$want" encode '// a comment
 inherits a; /* two
 lines */ trigger use { a = 0x01; a = 0x0203; a /* inside */ = 0x04050607;
 a = "b"; } // the end'
+
+# The server reads two bytes a token, whatever they spell.
+prints '??0x5254 ??0x555F ??0x4553' decode "$(printf TR_USE | od -An -tx1 | tr -d ' ')"
 
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'

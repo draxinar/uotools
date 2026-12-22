@@ -4,27 +4,18 @@
  * Decodes compiled .m bytecode files into human-readable Wombat
  * source text, or encodes Wombat source text back into bytecode.
  *
- * The token enum, data tables, CScriptStringDB struct, and
- * ScriptTokenizer_MatchToken are direct ports of the corresponding
- * UoDemo.exe decompilation; each carries its UoDemo.exe address in
- * its top comment. The decoder, encoder, and source-text lexer have
- * no binary equivalent: the original binary never produces text output
- * and never generates bytecode from text.
+ * Some of this code comes from the demo server, UoDemo.exe, as the ouo
+ * project decompiled it. A comment line that starts with "ouo" names the
+ * commit, file and definition that the code was checked against, and the
+ * address in UoDemo.exe.
  *
  * Token types:
- *   Variant-encoded: 2-byte uint16 matched against 5 possible values
- *   Text-based:      literal ASCII strings (trigger names like TR_USE)
+ *   Most types:      2-byte token, one of 5 possible values
  *   T_STR (0x3A):    2-byte token + 2-byte SDB index (chainable)
  *   T_ID  (0x41):    2-byte token + 2-byte SDB index
  *   T_BYTE (0x3C):   2-byte token + 1 byte inline data
  *   T_WORD (0x3D):   2-byte token + 2 bytes inline data
  *   T_DWORD (0x3E):  2-byte token + 4 bytes inline data
- *
- * Trigger event names (0x42..0x88) appear as text-based tokens in the
- * bytecode format specification, but the original compiler encoded them
- * as T_ID + SDB index references (using lowercase names like "lookedat"
- * stored in the string database). The decoder accepts both formats;
- * the encoder emits T_ID + SDB index to match the original compiler.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -35,8 +26,6 @@
 #include <ctype.h>
 
 #include "wombat.h"
-
-#define nelem(x) (sizeof(x) / sizeof((x)[0]))
 
 #define MAX_SDB_STRINGS 16384
 
@@ -107,97 +96,12 @@ static const struct {
 };
 
 /*
- * UoDemo.exe - 0x005EE45C - g_TriggerEventNames
+ * The five values that stand for each token in bytecode. The server takes
+ * any of them. These are the rows that its g_TokenHasVariants marks, less
+ * 0x89, which has no place in source text.
  *
- * 71 entries, lowercase names matching the Wombat source trigger
- * syntax. Index 0 = "speech", index 70 = "murdercountchanged".
- *
- * The parser (0x00427436) uses strcmp against this table to find the
- * trigger event type index. DispatchEvent (0x0042B951) uses the same
- * indices for its jump table at 0x0042D7B8.
- */
-static const char *g_TriggerEventNames[TRIGGER_EVENT_COUNT] = {
-	"speech",             /* 0x00 */
-	"gotattacked",        /* 0x01 */
-	"killedtarget",       /* 0x02 */
-	"aversion",           /* 0x03 */
-	"death",              /* 0x04 */
-	"sawdeath",           /* 0x05 */
-	"fightpulse",         /* 0x06 */
-	"washit",             /* 0x07 */
-	"failfood",           /* 0x08 */
-	"faildesire",         /* 0x09 */
-	"failshelter",        /* 0x0A */
-	"foundfood",          /* 0x0B */
-	"founddesire",        /* 0x0C */
-	"foundshelter",       /* 0x0D */
-	"time",               /* 0x0E */
-	"creation",           /* 0x0F */
-	"enterrange",         /* 0x10 */
-	"leaverange",         /* 0x11 */
-	"loiter",             /* 0x12 */
-	"seekfood",           /* 0x13 */
-	"seekdesire",         /* 0x14 */
-	"seekshelter",        /* 0x15 */
-	"message",            /* 0x16 */
-	"use",         /* 0x17 */
-	"targetobj",          /* 0x18 */
-	"targetloc",          /* 0x19 */
-	"weather",            /* 0x1A */
-	"wasdropped",         /* 0x1B */
-	"lookedat",           /* 0x1C */
-	"give",               /* 0x1D */
-	"wasgotten",          /* 0x1E */
-	"pathfound",          /* 0x1F */
-	"pathnotfound",       /* 0x20 */
-	"callback",           /* 0x21 */
-	"ishitting",          /* 0x22 */
-	"convofunc",          /* 0x23 */
-	"typeselected",       /* 0x24 */
-	"hueselected",        /* 0x25 */
-	"moon",               /* 0x26 */
-	"minrangeattack",     /* 0x27 */
-	"minrangedefend",     /* 0x28 */
-	"maxrangeattack",     /* 0x29 */
-	"maxrangedefend",     /* 0x2A */
-	"destroyed",          /* 0x2B */
-	"equip",              /* 0x2C */
-	"unequip",            /* 0x2D */
-	"isstackableon",      /* 0x2E */
-	"stackonto",          /* 0x2F */
-	"multirecycle",       /* 0x30 */
-	"decay",              /* 0x31 */
-	"serverswitch",       /* 0x32 */
-	"ooruse",             /* 0x33 */
-	"acquiredesire",      /* 0x34 */
-	"logout",             /* 0x35 */
-	"objectloaded",       /* 0x36 */
-	"genericgump",        /* 0x37 */
-	"oortargetobj",       /* 0x38 */
-	"pkpost",             /* 0x39 */
-	"textentry",          /* 0x3A */
-	"shop",               /* 0x3B */
-	"stolenfrom",         /* 0x3C */
-	"objaccess",          /* 0x3D */
-	"ishealthy",          /* 0x3E */
-	"online",             /* 0x3F */
-	"transaccountcheck",  /* 0x40 */
-	"transresponse",      /* 0x41 */
-	"canbuy",             /* 0x42 */
-	"mobishitting",       /* 0x43 */
-	"famechanged",        /* 0x44 */
-	"karmachanged",       /* 0x45 */
-	"murdercountchanged", /* 0x46 */
-};
-
-/*
- * UoDemo.exe - 0x00610B40 - g_TokenVariants
- *
- * Variant encoding table: 10 bytes per entry (5 uint16), 138 entries.
- * Each token type can be encoded with any of its 5 variant values in
- * the compiled bytecode; MatchToken checks all 5. Only token types with
- * hasVariants=1 in g_TokenTypeTable use this. Text-based tokens
- * (trigger names, 0x42..0x88) use string comparison.
+ * ouo b329347d wombat.c g_TokenVariants, 0x00610B40
+ * ouo b329347d wombat.c g_TokenHasVariants, 0x0061131C
  */
 static const uint16_t g_TokenVariants[TOKEN_TYPE_COUNT][5] = {
 	[SM_LPAREN] = { 0x390C, 0x0F3E, 0x0199, 0x0124, 0x305E },
@@ -259,94 +163,10 @@ static const uint16_t g_TokenVariants[TOKEN_TYPE_COUNT][5] = {
 	[T_WORD] = { 0x5B60, 0x3D8F, 0x0FF4, 0x275B, 0x3C8A },
 	[T_DWORD] = { 0x188F, 0x5D27, 0x7F5C, 0x01F7, 0x093B },
 	[T_ID] = { 0x3510, 0x0B9B, 0x06E9, 0x3B9E, 0x0B31 },
-	[0x89] = { 0x2AEA, 0x0860, 0x403E, 0x3925, 0x16F2 },
 };
 
 /*
- * UoDemo.exe - 0x00611318 - g_TokenTypeTable[].str (rows 0x42..0x88)
- *
- * Trigger name strings - text-based token names. In UoDemo.exe these
- * live as the .str field (offset +0x08) of g_TokenTypeTable's 12-byte
- * entries for tokens 0x42..0x88; the tool exposes them as a flat array
- * indexed by token type. They appear literally in compiled bytecodes;
- * MatchToken uses strncmp.
- */
-static const char *g_TriggerNames[TOKEN_TYPE_COUNT] = {
-	[TR_SPEECH] = "TR_SPEECH",
-	[TR_GOTATTACKED] = "TR_GOTATTACKED",
-	[TR_KILLEDTARGET] = "TR_KILLEDTARGET",
-	[TR_AVERSION] = "TR_AVERSION",
-	[TR_DEATH] = "TR_DEATH",
-	[TR_SAWDEATH] = "TR_SAWDEATH",
-	[TR_FIGHTPULSE] = "TR_FIGHTPULSE",
-	[TR_WASHIT] = "TR_WASHIT",
-	[TR_FAILFOOD] = "TR_FAILFOOD",
-	[TR_FAILDESIRE] = "TR_FAILDESIRE",
-	[TR_FAILSHELTER] = "TR_FAILSHELTER",
-	[TR_FOUNDFOOD] = "TR_FOUNDFOOD",
-	[TR_FOUNDDESIRE] = "TR_FOUNDDESIRE",
-	[TR_FOUNDSHELTER] = "TR_FOUNDSHELTER",
-	[TR_TIME] = "TR_TIME",
-	[TR_CREATION] = "TR_CREATION",
-	[TR_ENTERRANGE] = "TR_ENTERRANGE",
-	[TR_LEAVERANGE] = "TR_LEAVERANGE",
-	[TR_LOITER] = "TR_LOITER",
-	[TR_SEEKFOOD] = "TR_SEEKFOOD",
-	[TR_SEEKDESIRE] = "TR_SEEKDESIRE",
-	[TR_SEEKSHELTER] = "TR_SEEKSHELTER",
-	[TR_MESSAGE] = "TR_MESSAGE",
-	[TR_USE] = "TR_USE",
-	[TR_TARGETOBJ] = "TR_TARGETOBJ",
-	[TR_TARGETLOC] = "TR_TARGETLOC",
-	[TR_WEATHER] = "TR_WEATHER",
-	[TR_WASDROPPED] = "TR_WASDROPPED",
-	[TR_LOOKEDAT] = "TR_LOOKEDAT",
-	[TR_GIVE] = "TR_GIVE",
-	[TR_WASGOTTEN] = "TR_WASGOTTEN",
-	[TR_PATHFOUND] = "TR_PATHFOUND",
-	[TR_PATHNOTFOUND] = "TR_PATHNOTFOUND",
-	[TR_CALLBACK] = "TR_CALLBACK",
-	[TR_ISHITTING] = "TR_ISHITTING",
-	[TR_CONVOFUNC] = "TR_CONVOFUNC",
-	[TR_TYPESELECTED] = "TR_TYPESELECTED",
-	[TR_HUESELECTED] = "TR_HUESELECTED",
-	[TR_MOON] = "TR_MOON",
-	[TR_MINRANGEATTACK] = "TR_MINRANGEATTACK",
-	[TR_MINRANGEDEFEND] = "TR_MINRANGEDEFEND",
-	[TR_MAXRANGEATTACK] = "TR_MAXRANGEATTACK",
-	[TR_MAXRANGEDEFEND] = "TR_MAXRANGEDEFEND",
-	[TR_DESTROYED] = "TR_DESTROYED",
-	[TR_EQUIP] = "TR_EQUIP",
-	[TR_UNEQUIP] = "TR_UNEQUIP",
-	[TR_ISSTACKABLEON] = "TR_ISSTACKABLEON",
-	[TR_STACKONTO] = "TR_STACKONTO",
-	[TR_MULTIRECYCLE] = "TR_MULTIRECYCLE",
-	[TR_DECAY] = "TR_DECAY",
-	[TR_SERVERSWITCH] = "TR_SERVERSWITCH",
-	[TR_OORUSE] = "TR_OORUSE",
-	[TR_ACQUIREDESIRE] = "TR_ACQUIREDESIRE",
-	[TR_LOGOUT] = "TR_LOGOUT",
-	[TR_OBJECTLOADED] = "TR_OBJECTLOADED",
-	[TR_GENERICGUMP] = "TR_GENERICGUMP",
-	[TR_OORTARGETOBJ] = "TR_OORTARGETOBJ",
-	[TR_PKPOST] = "TR_PKPOST",
-	[TR_TEXTENTRY] = "TR_TEXTENTRY",
-	[TR_SHOP] = "TR_SHOP",
-	[TR_STOLENFROM] = "TR_STOLENFROM",
-	[TR_OBJACCESS] = "TR_OBJACCESS",
-	[TR_ISHEALTHY] = "TR_ISHEALTHY",
-	[TR_ONLINE] = "TR_ONLINE",
-	[TR_TRANSACCOUNTCHECK] = "TR_TRANSACCOUNTCHECK",
-	[TR_TRANSRESPONSE] = "TR_TRANSRESPONSE",
-	[TR_CANBUY] = "TR_CANBUY",
-	[TR_MOBISHITTING] = "TR_MOBISHITTING",
-	[TR_FAMECHANGED] = "TR_FAMECHANGED",
-	[TR_KARMACHANGED] = "TR_KARMACHANGED",
-	[TR_MURDERCOUNTCHANGED] = "TR_MURDERCOUNTCHANGED",
-};
-
-/*
- * UoDemo.exe - 0x0040107D - CScriptStringDB::Load
+ * ouo b329347d wombat.c CScriptStringDB_Load, 0x0040107D
  *
  * Reloads the DB from path: clears the existing string vector then
  * reads each line (stripping trailing CR/LF) and appends it as a
@@ -420,7 +240,7 @@ CScriptStringDB_Load(CScriptStringDB *db, const char *path)
 }
 
 /*
- * UoDemo.exe - 0x00401381 - CScriptStringDB::Get
+ * ouo b329347d wombat.c CScriptStringDB_Get, 0x00401381
  *
  * Returns the C-string for the index-th SDB entry. The caller must
  * ensure index is in range; no bounds check is performed.
@@ -435,40 +255,22 @@ CScriptStringDB_Get(CScriptStringDB *db, int index)
 }
 
 /*
- * UoDemo.exe - 0x0042B1B0 - ScriptTokenizer_MatchToken
+ * ScriptTokenizer_MatchToken returns 1 if the token at stream is of type
+ * tokenType, and 0 otherwise.
  *
- * Returns 1 when the bytecode at stream matches tokenType. Variant-
- * encoded tokens compare the leading 16-bit word against any of the
- * type's five permitted encodings; text-based tokens (trigger names)
- * compare by string prefix.
+ * ouo b329347d wombat_compile.c ScriptTokenizer_MatchToken, 0x0042B1B0
  */
-int
+static int
 ScriptTokenizer_MatchToken(const char *stream, int tokenType)
 {
 	uint16_t streamVal;
 	int i;
 
-	if (tokenType < 0 || tokenType >= TOKEN_TYPE_COUNT)
-		return 0;
-
-	// Check if this token type has variant encoding
-	if (g_TokenVariants[tokenType][0] != 0) {
-		// Variant-encoded: compare uint16 at stream against all 5 variants
-		memcpy(&streamVal, stream, 2);
-		for (i = 0; i < 5; i++) {
-			if (g_TokenVariants[tokenType][i] == streamVal)
-				return 1;
-		}
-		return 0;
-	}
-
-	// Text-based token (trigger names): compare string
-	if (g_TriggerNames[tokenType] != NULL) {
-		int len = strlen(g_TriggerNames[tokenType]);
-		if (memcmp(stream, g_TriggerNames[tokenType], len) == 0)
+	memcpy(&streamVal, stream, 2);
+	for (i = 0; i < 5; i++) {
+		if (g_TokenVariants[tokenType][i] == streamVal)
 			return 1;
 	}
-
 	return 0;
 }
 
@@ -592,30 +394,6 @@ LookupTokenVariant(uint16_t v)
 /*
  * Tool-only - no binary equivalent.
  *
- * Returns the matching token type (0x42..0x88) if stream starts with
- * one of TR_SPEECH..TR_MURDERCOUNTCHANGED, or -1 otherwise. Used by
- * the decoder to detect text-based tokens before falling back to
- * variant lookup.
- */
-static int
-LookupTriggerName(const char *stream, int remaining)
-{
-	int t;
-
-	for (t = 0x42; t <= 0x88; t++) {
-		if (g_TriggerNames[t] != NULL) {
-			int len = strlen(g_TriggerNames[t]);
-			if (remaining >= len &&
-			        memcmp(stream, g_TriggerNames[t], len) == 0)
-				return t;
-		}
-	}
-	return -1;
-}
-
-/*
- * Tool-only - no binary equivalent.
- *
  * Used by the decoder to drive context-sensitive formatting (e.g.
  * detecting "} else"). The binary walks the stream linearly; it has
  * no need to peek.
@@ -623,16 +401,9 @@ LookupTriggerName(const char *stream, int remaining)
 static int
 PeekTokenType(const char *p, const char *end)
 {
-	int remaining;
-	int t;
 	uint16_t v;
 
-	remaining = (int)(end - p);
-
-	t = LookupTriggerName(p, remaining);
-	if (t >= 0)
-		return t;
-	if (remaining < 2)
+	if (end - p < 2)
 		return -1;
 	memcpy(&v, p, 2);
 	return LookupTokenVariant(v);
@@ -772,9 +543,9 @@ buf_append(char **buf, size_t *len, size_t *cap, const char *data, size_t n)
  *
  * Emit one already-decoded token in canonical layout, running the
  * spacing/indent state machine over *s. The caller resolves the token
- * value: strval carries the text for trigger names, for T_ID (an
- * identifier or the "SDB_%d" fallback), and for T_STR (the raw inner
- * content, re-escaped here); intval carries the inline integer for
+ * value: strval carries the text for T_ID (an identifier or the "SDB_%d"
+ * fallback), and for T_STR (the raw inner content, re-escaped here);
+ * intval carries the inline integer for
  * T_BYTE/T_WORD/T_DWORD, whose canonical hex width is fixed by the
  * token type. peeknext is the type of the following token (or -1) and
  * is consulted only to render "} else {". Shared by wombat_decode (the
@@ -793,16 +564,6 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 	 * NULL they pass so the string branches never feed fputs a null. */
 	if (strval == NULL)
 		strval = "";
-
-	/* Trigger event names (string-compared range 0x42..0x88). */
-	if (toktype >= 0x42 && toktype <= 0x88) {
-		flush_nl(s);
-		emit_space(s);
-		fputs(strval, fout);
-		s->prev = toktype;
-		s->col = 1;
-		return;
-	}
 
 	if (toktype == T_STR) {
 		int slen, j;
@@ -924,14 +685,12 @@ decode_emit_token(DecoderState *s, int toktype, const char *strval,
 		flush_indent(s);
 		/* Space before ( after keywords like
 		 * if/while/for. No space after identifier
-		 * (function call), switch, return, or trigger
-		 * event names. */
+		 * (function call), switch or return. */
 		if (s->prev == TK_IF || s->prev == TK_WHILE ||
 		        s->prev == TK_FOR)
 			fputc(' ', fout);
 		else if (s->col > 0 && s->prev != T_ID &&
 		         s->prev != TK_SWITCH && s->prev != TK_RETURN &&
-		         !(s->prev >= 0x42 && s->prev <= 0x88) &&
 		         !no_space_after(s->prev))
 			fputc(' ', fout);
 		fputs("(", fout);
@@ -1157,11 +916,10 @@ emit_trailing_comment(DecoderState *s, const char *text)
 }
 
 /*
- * wombat_decode - Tool-only. No binary equivalent.
+ * wombat_decode reads tokens as the server does and writes them as source
+ * text, with indent and whitespace rules of its own.
  *
- * The binary's ScriptTokenizer_ReadToken (0x004283E4) emits token buffers
- * for the parser; this function additionally formats the bytecode stream
- * as human-readable source text with indent and whitespace rules.
+ * ouo b329347d wombat_compile.c ScriptTokenizer_ReadToken, 0x004283E4
  *
  * The match-loop dispatch order (T_STR chain -> T_ID -> T_BYTE -> T_WORD
  * -> T_DWORD -> variant lookup) mirrors ScriptTokenizer_ReadToken;
@@ -1228,29 +986,8 @@ wombat_decode(const char *inpath, const char *outpath, CScriptStringDB *db)
 	while (p < end && *p != '\0') {
 		uint16_t v;
 		int toktype;
-		int remaining;
-		remaining = (int)(end - p);
 
-		toktype = LookupTriggerName(p, remaining);
-		if (toktype >= 0) {
-			int nlen;
-			int evtIdx;
-			const char *name;
-			nlen = strlen(g_TriggerNames[toktype]);
-			evtIdx = toktype - 0x42;
-
-			if (evtIdx >= 0 &&
-			        evtIdx < (int)nelem(g_TriggerEventNames))
-				name = g_TriggerEventNames[evtIdx];
-			else
-				name = g_TriggerNames[toktype];
-			p += nlen;
-			decode_emit_token(
-			        &s, toktype, name, 0, PeekTokenType(p, end));
-			continue;
-		}
-
-		if (remaining < 2)
+		if (end - p < 2)
 			break;
 
 		memcpy(&v, p, 2);
@@ -1902,18 +1639,6 @@ text_to_tokentype(const char *text)
 	return -1;
 }
 
-static int
-event_name_to_trigger(const char *name)
-{
-	int i;
-
-	for (i = 0; i < (int)nelem(g_TriggerEventNames); i++) {
-		if (strcmp(g_TriggerEventNames[i], name) == 0)
-			return i + 0x42;
-	}
-	return -1;
-}
-
 /*
  * wombat_encode - Tool-only. No binary equivalent.
  *
@@ -2007,7 +1732,6 @@ wombat_encode(const char *inpath, const char *outpath, CScriptStringDB *db,
 
 	while (lex_next(&lex)) {
 		int toktype;
-		int trigtype;
 
 		ref_copy_offsets(ref, fout);
 
@@ -2057,13 +1781,6 @@ wombat_encode(const char *inpath, const char *outpath, CScriptStringDB *db,
 			} else {
 				emit_variant(fout, toktype, ref);
 			}
-			continue;
-		}
-
-		/* Trigger event name (lowercase)-> T_ID + SDB index */
-		trigtype = event_name_to_trigger(lex.tok);
-		if (trigtype >= 0) {
-			emit_id(fout, db, lex.tok, ref);
 			continue;
 		}
 
