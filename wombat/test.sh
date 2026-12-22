@@ -46,6 +46,32 @@ format() {
 	./wombat -f "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
 }
 
+usage='usage: wombat -d [-s sdb.txt] in.m out.m
+       wombat -c [-r ref.m] [-s sdb.txt] in.m out.m
+       wombat -f in.m out.m'
+fails 2 "$usage" ./wombat
+fails 2 "$usage" ./wombat in.m out.m
+fails 2 "$usage" ./wombat -d in.m
+fails 2 "$usage" ./wombat -d in.m out.m more.m
+fails 2 "$usage" ./wombat -d -c in.m out.m
+fails 2 "$usage" ./wombat -d -r ref.m in.m out.m
+fails 2 "./wombat: option requires an argument -- 's'"$'\n'"$usage" \
+	./wombat -d -s
+fails 2 "./wombat: invalid option -- 'x'"$'\n'"$usage" ./wombat -x in.m out.m
+usage='usage: convert.sh -d|-f [-s sdb.txt] srcdir dstdir
+       convert.sh -c [-r refdir] [-s sdb.txt] srcdir dstdir'
+fails 2 "$usage" ./convert.sh
+fails 2 "$usage" ./convert.sh -d "$tmp"
+fails 2 "$usage" ./convert.sh "$tmp" "$tmp/dst"
+fails 2 './convert.sh: illegal option -- x'$'\n'"$usage" \
+	./convert.sh -x -d "$tmp" "$tmp/dst"
+fails 2 "$usage" ./convert.sh -d -f "$tmp" "$tmp/dst"
+fails 2 "$usage" ./convert.sh -d -r "$tmp" "$tmp" "$tmp/dst"
+fails 1 "convert.sh: no scripts in $tmp" ./convert.sh -d "$tmp" "$tmp/dst"
+is 'what convert.sh makes without scripts' "$(find "$tmp" -name dst)" ''
+fails 1 'convert.sh: wombat.c is no directory' \
+	./convert.sh -c -r wombat.c "$tmp" "$tmp/dst"
+
 # Every token of the server has five values, and the encoder takes the
 # first. Integers keep the width of their source.
 small='inherits a;
@@ -196,7 +222,7 @@ fails 1 "wombat: cannot open $tmp/none: $none" \
 fails 1 "wombat: cannot open $tmp/none: $none" \
 	./wombat -d -s "$tmp/none" "$tmp/in.m" "$tmp/out.m"
 fails 1 "wombat: cannot open $tmp/none: $none" \
-	./wombat -c -s "$tmp/sdb.txt" -r "$tmp/none" "$tmp/in.m" "$tmp/out.m"
+	./wombat -r "$tmp/none" -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 fails 1 "wombat: cannot read $tmp: Is a directory" \
 	./wombat -c -s "$tmp/sdb.txt" "$tmp" "$tmp/out.m"
 fails 1 "wombat: cannot read $tmp: Is a directory" \
@@ -212,6 +238,26 @@ fails 1 "wombat: cannot write $tmp/sdb.txt: File too large" \
 	limited 1 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 same 'sdb.txt after a failed write' "$tmp/sdb.txt" "$tmp/before"
 is 'the output after failed writes' "$(cat "$tmp"/out.m*)" old
+
+# convert.sh goes on after a script that fails. A new script has no
+# reference.
+mkdir "$tmp/src" "$tmp/ref"
+printf 'a\n"b"\n' >"$tmp/ref/sdb.txt"
+echo 'a = 1;' >"$tmp/src/1.m"
+echo 'a = "1;' >"$tmp/src/2.m"
+echo 'a = 3;' >"$tmp/src/3.m"
+echo 'a = 4;' >"$tmp/src/4.m"
+unhex 310b00001613e11501f63b >"$tmp/ref/1.m"
+cp "$tmp/ref/1.m" "$tmp/ref/2.m"
+cp "$tmp/ref/1.m" "$tmp/ref/4.m"
+fails 1 "wombat: $tmp/src/2.m:1: string has no end
+convert.sh: 1 of 4 scripts failed" \
+	./convert.sh -c -r "$tmp/ref" "$tmp/src" "$tmp/dst"
+is 'the scripts around the bad one' \
+	"$(cd "$tmp/dst" && for i in *; do echo "$i $(bytes "$i")"; done)" \
+	'1.m 310b00001613e11501f63b
+3.m 10350000161fbd17033207
+4.m 310b00001613e11504f63b'
 
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'

@@ -1,122 +1,63 @@
 #!/bin/bash
 #
-# Batch decode/encode a directory of Wombat scripts.
+# convert.sh: run wombat on each script of a directory.
 #
-# Decoding produces source text from .m bytecode. Encoding always uses
-# a reference directory (-r) so the output is byte-identical to the
-# originals: every input file in srcdir must have a matching file in
-# refdir, otherwise the run fails.
+#	convert.sh -d|-f [-s sdb.txt] srcdir dstdir
+#	convert.sh -c [-r refdir] [-s sdb.txt] srcdir dstdir
 #
-# Usage:
-#   ./convert.sh -d [-s sdb.txt] srcdir dstdir
-#   ./convert.sh -c [-s sdb.txt] -r refdir srcdir dstdir
-#   ./convert.sh -f srcdir dstdir
+# With -r, the file of the same name in refdir is the reference of a script,
+# if there is one. Without -s, sdb.txt is the one in refdir or else in srcdir.
 
-set -e
-
-WOMBAT="$(dirname "$0")/wombat"
-MODE=""
-SDB=""
-REFDIR=""
+set -uo pipefail
+shopt -s nullglob
+export LC_ALL=C
 
 usage() {
-	local out=${1:-/dev/stderr}
-	local code=${2:-1}
-	{
-		echo "usage: $0 -d [-s sdb.txt] srcdir dstdir"
-		echo "       $0 -c [-s sdb.txt] -r refdir srcdir dstdir"
-		echo "       $0 -f srcdir dstdir"
-		echo
-		echo "  -d        decode every srcdir/*.m to dstdir/*.m"
-		echo "  -c        encode every srcdir/*.m to dstdir/*.m"
-		echo "            (always uses -r; every file in srcdir must"
-		echo "             have a matching file in refdir)"
-		echo "  -f        format every srcdir/*.m to dstdir/*.m"
-		echo "            (canonical layout, comments preserved)"
-		echo "  -s sdb    path to sdb.txt (defaults to srcdir/sdb.txt"
-		echo "            for -d or refdir/sdb.txt for -c)"
-		echo "  -r refdir reference directory (required for -c)"
-		echo "  -h        show this help and exit"
-	} > "$out"
-	exit "$code"
+	echo >&2 'usage: convert.sh -d|-f [-s sdb.txt] srcdir dstdir'
+	echo >&2 '       convert.sh -c [-r refdir] [-s sdb.txt] srcdir dstdir'
+	exit 2
 }
 
-while [ $# -gt 0 ]; do
-	case "$1" in
-	-d) MODE="-d"; shift ;;
-	-c) MODE="-c"; shift ;;
-	-f) MODE="-f"; shift ;;
-	-s) SDB="$2"; shift 2 ;;
-	-r) REFDIR="$2"; shift 2 ;;
-	-h) usage /dev/stdout 0 ;;
-	*)  break ;;
+mode=
+refdir=
+sdb=
+while getopts cdfr:s: c; do
+	case $c in
+	c | d | f)
+		[ -z "$mode" ] || usage
+		mode=$c
+		;;
+	r) refdir=$OPTARG ;;
+	s) sdb=$OPTARG ;;
+	*) usage ;;
 	esac
 done
+shift $((OPTIND - 1))
+[ -n "$mode" ] && [ $# -eq 2 ] || usage
+[ -z "$refdir" ] || [ "$mode" = c ] || usage
+srcdir=$1
+dstdir=$2
+wombat=$(dirname "$0")/wombat
 
-if [ -z "$MODE" ] || [ $# -ne 2 ]; then
-	usage /dev/stderr 1
-fi
-
-SRCDIR="$1"
-DSTDIR="$2"
-
-if [ ! -d "$SRCDIR" ]; then
-	echo "error: source directory not found: $SRCDIR" >&2
+if [ -n "$refdir" ] && [ ! -d "$refdir" ]; then
+	echo "convert.sh: $refdir is no directory" >&2
 	exit 1
 fi
-
-if [ "$MODE" = "-c" ]; then
-	if [ -z "$REFDIR" ]; then
-		echo "error: -c requires -r refdir (encode always preserves variants)" >&2
-		usage /dev/stderr 1
-	fi
-	if [ ! -d "$REFDIR" ]; then
-		echo "error: reference directory not found: $REFDIR" >&2
-		exit 1
-	fi
+scripts=("$srcdir"/*.m)
+if [ ${#scripts[@]} -eq 0 ]; then
+	echo "convert.sh: no scripts in $srcdir" >&2
+	exit 1
 fi
-
-# Default SDB path. Formatting takes none.
-if [ -z "$SDB" ] && [ "$MODE" != "-f" ]; then
-	if [ "$MODE" = "-d" ] && [ -f "$SRCDIR/sdb.txt" ]; then
-		SDB="$SRCDIR/sdb.txt"
-	elif [ "$MODE" = "-c" ] && [ -f "$REFDIR/sdb.txt" ]; then
-		SDB="$REFDIR/sdb.txt"
-	elif [ -f "sdb.txt" ]; then
-		SDB="sdb.txt"
-	else
-		echo "error: cannot find sdb.txt, use -s" >&2
-		exit 1
-	fi
-fi
-
-mkdir -p "$DSTDIR"
-
-fail=0
-total=0
-
-for f in "$SRCDIR"/*.m; do
-	[ -f "$f" ] || continue
-	base="${f##*/}"
-	total=$((total + 1))
-
-	if [ "$MODE" = "-c" ]; then
-		if [ ! -f "$REFDIR/$base" ]; then
-			echo "convert.sh: $base: no reference in $REFDIR" >&2
-			fail=$((fail + 1))
-			continue
-		fi
-		if ! "$WOMBAT" -c -s "$SDB" -r "$REFDIR/$base" "$f" "$DSTDIR/$base"; then
-			echo "convert.sh: $base: failed" >&2
-			fail=$((fail + 1))
-		fi
-	elif ! "$WOMBAT" "$MODE" ${SDB:+-s "$SDB"} "$f" "$DSTDIR/$base"; then
-		echo "convert.sh: $base: failed" >&2
-		fail=$((fail + 1))
-	fi
+mkdir -p -- "$dstdir" || exit 1
+failed=0
+for f in "${scripts[@]}"; do
+	name=${f##*/}
+	ref=()
+	[ -n "$refdir" ] && [ -e "$refdir/$name" ] && ref=(-r "$refdir/$name")
+	"$wombat" "-$mode" "${ref[@]}" -s "${sdb:-${refdir:-$srcdir}/sdb.txt}" \
+		-- "$f" "$dstdir/$name" || failed=$((failed + 1))
 done
-
-if [ "$fail" -ne 0 ]; then
-	echo "convert.sh: $fail of $total scripts failed" >&2
+if [ "$failed" -gt 0 ]; then
+	echo "convert.sh: $failed of ${#scripts[@]} scripts failed" >&2
 	exit 1
 fi

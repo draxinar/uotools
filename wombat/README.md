@@ -78,18 +78,17 @@ reference (new code) use default variants.
 
 ## Batch operations
 
-`convert.sh` handles whole directories of scripts. Encoding always
-requires a reference directory (`-r`) so the output is byte-identical
-to the originals.
+`convert.sh` handles whole directories of scripts. With a reference
+directory (`-r`), encoding takes the reference of each script from
+there, so the output is byte-identical to the originals.
 
 ```
-./convert.sh -d [-s sdb.txt] srcdir dstdir
-./convert.sh -c [-s sdb.txt] -r refdir srcdir dstdir
-./convert.sh -f [-s sdb.txt] srcdir dstdir
+./convert.sh -d|-f [-s sdb.txt] srcdir dstdir
+./convert.sh -c [-r refdir] [-s sdb.txt] srcdir dstdir
 ```
 
-If `-s` is omitted the script looks for `sdb.txt` next to the source
-directory (for `-d` and `-f`) or the reference directory (for `-c`).
+Without `-s`, `sdb.txt` is the one in the reference directory, or else
+in the source directory.
 
 ## Testing
 

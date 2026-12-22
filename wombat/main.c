@@ -1,29 +1,24 @@
+/*
+ * main.c: wombat, which converts scripts between bytecode and source text.
+ */
+
+#define _POSIX_C_SOURCE 200809L
+
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "wombat.h"
 
-static char *argv0;
-
 static void
-usage(FILE *out, int code)
+usage(void)
 {
-	fprintf(out,
-	        "usage: %s -d [-s sdb.txt] input.m output.m\n"
-	        "       %s -c [-s sdb.txt] [-r ref.m] input.m output.m\n"
-	        "       %s -f [-s sdb.txt] input.m output.m\n"
-	        "\n"
-	        "  -d    decode bytecode to text\n"
-	        "  -c    encode text to bytecode\n"
-	        "  -f    format source text to canonical layout (keeps "
-	        "comments)\n"
-	        "  -s    path to sdb.txt (default: sdb.txt)\n"
-	        "  -r    reference binary for variant-preserving re-encode\n"
-	        "  -h    show this help and exit\n",
-	        argv0, argv0, argv0);
-	exit(code);
+	fprintf(stderr, "usage: wombat -d [-s sdb.txt] in.m out.m\n"
+	    "       wombat -c [-r ref.m] [-s sdb.txt] in.m out.m\n"
+	    "       wombat -f in.m out.m\n");
+	exit(2);
 }
 
 /*
@@ -119,61 +114,49 @@ convert(int mode, const char *file, const Buf *in, const Buf *ref,
 int
 main(int argc, char *argv[])
 {
-	const char *sdbpath, *refpath, *inpath, *outpath;
+	const char *sdb, *refname;
 	Strings db;
 	Buf in, ref, out;
-	int mode, status;
-
-	argv0 = argv[0];
-	argc--;
-	argv++;
+	int c, mode, status;
 
 	mode = 0;
-	sdbpath = "sdb.txt";
-	refpath = NULL;
-
-	while (argc > 0 && argv[0][0] == '-') {
-		if (strncmp(argv[0], "-d", 2) == 0)
-			mode = 'd';
-		else if (strncmp(argv[0], "-c", 2) == 0)
-			mode = 'c';
-		else if (strncmp(argv[0], "-f", 2) == 0)
-			mode = 'f';
-		else if (strncmp(argv[0], "-h", 2) == 0)
-			usage(stdout, 0);
-		else if (strncmp(argv[0], "-s", 2) == 0) {
-			argc--;
-			argv++;
-			if (argc == 0)
-				usage(stderr, 1);
-			sdbpath = argv[0];
-		} else if (strncmp(argv[0], "-r", 2) == 0) {
-			argc--;
-			argv++;
-			if (argc == 0)
-				usage(stderr, 1);
-			refpath = argv[0];
-		} else
-			usage(stderr, 1);
-		argc--;
-		argv++;
+	refname = NULL;
+	sdb = "sdb.txt";
+	while ((c = getopt(argc, argv, "cdfr:s:")) != -1) {
+		switch (c) {
+		case 'c':
+		case 'd':
+		case 'f':
+			if (mode != 0)
+				usage();
+			mode = c;
+			break;
+		case 'r':
+			refname = optarg;
+			break;
+		case 's':
+			sdb = optarg;
+			break;
+		default:
+			usage();
+			break;
+		}
 	}
-
-	if (argc != 2 || mode == 0)
-		usage(stderr, 1);
-	inpath = argv[0];
-	outpath = argv[1];
+	argc -= optind;
+	argv += optind;
+	if (mode == 0 || (refname != NULL && mode != 'c') || argc != 2)
+		usage();
 
 	memset(&db, 0, sizeof db);
 	memset(&in, 0, sizeof in);
 	memset(&ref, 0, sizeof ref);
 	memset(&out, 0, sizeof out);
 	status = 0;
-	if (readfile(inpath, &in) < 0 ||
-	    (refpath != NULL && readfile(refpath, &ref) < 0) ||
-	    (mode != 'f' && loadstrings(&db, sdbpath, mode == 'c') < 0) ||
-	    convert(mode, inpath, &in, &ref, &db, &out) < 0 ||
-	    savestrings(&db, sdbpath) < 0 || writefile(outpath, &out) < 0)
+	if (readfile(argv[0], &in) < 0 ||
+	    (refname != NULL && readfile(refname, &ref) < 0) ||
+	    (mode != 'f' && loadstrings(&db, sdb, mode == 'c') < 0) ||
+	    convert(mode, argv[0], &in, &ref, &db, &out) < 0 ||
+	    savestrings(&db, sdb) < 0 || writefile(argv[1], &out) < 0)
 		status = 1;
 	freestrings(&db);
 	free(in.p);
