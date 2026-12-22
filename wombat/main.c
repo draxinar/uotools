@@ -78,7 +78,6 @@ main(int argc, char *argv[])
 	inpath = argv[0];
 	outpath = argv[1];
 
-	memset(&db, 0, sizeof(db));
 	if (CScriptStringDB_Load(&db, sdbpath) != 0) {
 		fprintf(stderr, "wombat: cannot load sdb: %s\n", sdbpath);
 		return 1;

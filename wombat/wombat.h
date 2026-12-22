@@ -90,31 +90,25 @@ enum {
 };
 
 /*
- * CScriptStringDB - string database loaded from sdb.txt.
- *
- * The UoDemo.exe binary stores entries as a CSdbStr vector; the tool
- * uses a flat char** + count/capacity since it only needs read/write
- * semantics for the codec. Load and Get are direct ports of the binary
- * decompilation; Save/Find/Add/Free are tool-only helpers.
+ * The string database, sdb.txt.
  */
+enum {
+	MAXLINE = 1024, /* the server's buffer for a line */
+};
+
 typedef struct CScriptStringDB CScriptStringDB;
 struct CScriptStringDB {
 	char **strings;
 	int count;
 	int capacity;
-	int crlf; /* nonzero if source file used \r\n line endings */
+	int crlf; /* the lines end in \r\n */
 };
 
-/* 0x0040107D - CScriptStringDB::Load */
 int CScriptStringDB_Load(CScriptStringDB *db, const char *path);
-
-/* 0x00401381 - CScriptStringDB::Get */
-const char *CScriptStringDB_Get(CScriptStringDB *db, int index);
-
-/* Tool-only - no binary equivalent */
-int CScriptStringDB_Save(CScriptStringDB *db, const char *path);
+const char *CScriptStringDB_Get(const CScriptStringDB *db, int index);
 int CScriptStringDB_Find(const CScriptStringDB *db, const char *s);
 int CScriptStringDB_Add(CScriptStringDB *db, const char *s);
+int CScriptStringDB_Save(const CScriptStringDB *db, const char *path);
 void CScriptStringDB_Free(CScriptStringDB *db);
 
 /*

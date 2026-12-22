@@ -56,6 +56,9 @@ a = "b"; } // the end'
 # The server reads two bytes a token, whatever they spell.
 prints '??0x5254 ??0x555F ??0x4553' decode "$(printf TR_USE | od -An -tx1 | tr -d ' ')"
 
+# The server adds the last line of sdb.txt twice, so index 2 of 2 is "b".
+prints 'a = "b";' decode 10350000161f175d02003207
+
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'
 // top of the file
@@ -106,24 +109,29 @@ is 'the bytecode of a formatted source' \
 # Every script of the demo server decodes to its reference source. From
 # that source, -r rebuilds the original bytes, and an encoder without -r
 # writes bytes that decode to the same source. The source is in the
-# formatter's layout already.
+# formatter's layout already. In tutdragon.m, the reference shows the
+# second copy of the last string, Q6AB without its first letter, as "".
 demo=../testdata/scripts/rundir
+src=$tmp/source
+cp -r "$demo/scripts.wombat" "$src"
+sed -i 's/attachScript(corpse, "")/attachScript(corpse, "6AB")/' \
+	"$src/tutdragon.m"
 mkdir "$tmp/encoded" "$tmp/plain"
 cp "$demo"/scripts/*.txt "$tmp/encoded"
 cp "$demo/scripts/sdb.txt" "$tmp"
 ./convert.sh -d "$demo/scripts" "$tmp/decoded" &
 ./convert.sh -c -s "$tmp/encoded/sdb.txt" -r "$demo/scripts" \
-	"$demo/scripts.wombat" "$tmp/encoded" &
+	"$src" "$tmp/encoded" &
 ./convert.sh -f -s "$demo/scripts/sdb.txt" \
-	"$demo/scripts.wombat" "$tmp/formatted" &
-for f in "$demo"/scripts.wombat/*.m; do
+	"$src" "$tmp/formatted" &
+for f in "$src"/*.m; do
 	./wombat -c -s "$tmp/sdb.txt" "$f" "$tmp/plain/${f##*/}"
 done
 ./convert.sh -d -s "$tmp/sdb.txt" "$tmp/plain" "$tmp/again"
 wait
-same 'the demo scripts decoded' "$tmp/decoded" "$demo/scripts.wombat"
+same 'the demo scripts decoded' "$tmp/decoded" "$src"
 same 'the demo scripts encoded with -r' "$tmp/encoded" "$demo/scripts"
-same 'the demo scripts encoded and decoded' "$tmp/again" "$demo/scripts.wombat"
-same 'the demo scripts formatted' "$tmp/formatted" "$demo/scripts.wombat"
+same 'the demo scripts encoded and decoded' "$tmp/again" "$src"
+same 'the demo scripts formatted' "$tmp/formatted" "$src"
 
 finish wombat

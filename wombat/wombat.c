@@ -27,8 +27,6 @@
 
 #include "wombat.h"
 
-#define MAX_SDB_STRINGS 16384
-
 /*
  * Tool-only - no binary equivalent.
  *
@@ -166,95 +164,6 @@ static const uint16_t g_TokenVariants[TOKEN_TYPE_COUNT][5] = {
 };
 
 /*
- * ouo b329347d wombat.c CScriptStringDB_Load, 0x0040107D
- *
- * Reloads the DB from path: clears the existing string vector then
- * reads each line (stripping trailing CR/LF) and appends it as a
- * CSdbStr entry. Returns 1 when the file cannot be opened, 0 on
- * success.
- *
- * The tool uses a char** vector instead of CSdbStr; the CRLF
- * detection for Save is a tool-only extension (the binary is
- * read-only and never writes the DB back).
- */
-int
-CScriptStringDB_Load(CScriptStringDB *db, const char *path)
-{
-	FILE *f;
-	char line[1024];
-	int len;
-	int count;
-
-	f = fopen(path, "r");
-	if (f == NULL)
-		return 1;
-
-	CScriptStringDB_Free(db);
-
-	db->capacity = MAX_SDB_STRINGS;
-	db->strings = calloc(db->capacity, sizeof(char *));
-	if (db->strings == NULL) {
-		fclose(f);
-		return 1;
-	}
-	count = 0;
-
-	while (fgets(line, sizeof(line), f) != NULL) {
-		/* Tool-only: detect CRLF on first line for Save round-trip */
-		len = strlen(line);
-		if (count == 0 && len >= 2 && line[len - 1] == '\n' &&
-		        line[len - 2] == '\r')
-			db->crlf = 1;
-
-		// FIXED: binary reads line[-1] when len==0 (harmless no-op
-		// on Windows stack, but ASAN catches the UB).
-		len = strlen(line);
-		if (len > 0 && line[len - 1] == '\n')
-			line[len - 1] = '\0';
-
-		len = strlen(line);
-		if (len > 0 && line[len - 1] == '\r')
-			line[len - 1] = '\0';
-
-		if (count >= db->capacity) {
-			int newcap;
-			char **p;
-
-			newcap = db->capacity * 2;
-			p = realloc(db->strings, newcap * sizeof(char *));
-			if (p == NULL)
-				break;
-			memset(p + db->capacity, 0,
-			        (newcap - db->capacity) * sizeof(char *));
-			db->strings = p;
-			db->capacity = newcap;
-		}
-
-		db->strings[count] = strdup(line);
-		count++;
-	}
-
-	db->count = count;
-	fclose(f);
-	return 0;
-}
-
-/*
- * ouo b329347d wombat.c CScriptStringDB_Get, 0x00401381
- *
- * Returns the C-string for the index-th SDB entry. The caller must
- * ensure index is in range; no bounds check is performed.
- *
- * The tool's representation stores the C-string directly (char *);
- * the binary stores CSdbStr (CString wrapper) and calls c_str().
- */
-const char *
-CScriptStringDB_Get(CScriptStringDB *db, int index)
-{
-	return db->strings[index];
-}
-
-/*
  * ScriptTokenizer_MatchToken returns 1 if the token at stream is of type
  * tokenType, and 0 otherwise.
  *
@@ -272,100 +181,6 @@ ScriptTokenizer_MatchToken(const char *stream, int tokenType)
 			return 1;
 	}
 	return 0;
-}
-
-/*
- * Tool-only - no binary equivalent.
- *
- * Returns the index of the matching entry, or -1 when not found. Used
- * by the encoder to avoid creating duplicate SDB entries.
- */
-int
-CScriptStringDB_Find(const CScriptStringDB *db, const char *s)
-{
-	int i;
-	for (i = 0; i < db->count; i++) {
-		if (db->strings[i] != NULL && strcmp(db->strings[i], s) == 0)
-			return i;
-	}
-	return -1;
-}
-
-/*
- * Tool-only - no binary equivalent.
- *
- * Used by the encoder when a string isn't already present in the DB.
- * Grows the vector if needed.
- */
-int
-CScriptStringDB_Add(CScriptStringDB *db, const char *s)
-{
-	if (db->count >= db->capacity) {
-		int newcap;
-		char **p;
-
-		newcap = db->capacity * 2;
-		p = realloc(db->strings, newcap * sizeof(char *));
-		if (p == NULL)
-			return -1;
-		memset(p + db->capacity, 0,
-		        (newcap - db->capacity) * sizeof(char *));
-		db->strings = p;
-		db->capacity = newcap;
-	}
-
-	db->strings[db->count] = strdup(s);
-	if (db->strings[db->count] == NULL)
-		return -1;
-	return db->count++;
-}
-
-/*
- * Tool-only - no binary equivalent.
- *
- * Used by the encoder to persist new SDB entries it created. EOL
- * respects the CRLF flag captured by Load so the file format
- * round-trips.
- */
-int
-CScriptStringDB_Save(CScriptStringDB *db, const char *path)
-{
-	FILE *f;
-	int i;
-	const char *eol;
-
-	eol = db->crlf ? "\r\n" : "\n";
-	f = fopen(path, "wb");
-	if (f == NULL)
-		return -1;
-	for (i = 0; i < db->count; i++) {
-		if (db->strings[i] != NULL)
-			fprintf(f, "%s%s", db->strings[i], eol);
-		else
-			fprintf(f, "%s", eol);
-	}
-	fclose(f);
-	return 0;
-}
-
-/*
- * Tool-only - no binary equivalent.
- *
- * The binary's CSdbStr destructor runs implicitly during vector
- * teardown; the tool has to walk the array explicitly.
- */
-void
-CScriptStringDB_Free(CScriptStringDB *db)
-{
-	int i;
-	if (db->strings != NULL) {
-		for (i = 0; i < db->count; i++)
-			free(db->strings[i]);
-		free(db->strings);
-		db->strings = NULL;
-	}
-	db->count = 0;
-	db->capacity = 0;
 }
 
 /*

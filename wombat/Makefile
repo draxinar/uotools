@@ -4,7 +4,7 @@ LDFLAGS ?=
 
 BIN = wombat
 
-SRC = wombat.c main.c
+SRC = main.c sdb.c wombat.c
 HDR = wombat.h
 OBJ = $(SRC:.c=.o)
 
