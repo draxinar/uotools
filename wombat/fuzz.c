@@ -3,10 +3,15 @@
  * accepts has to come back from the writers with the same meaning.
  */
 
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../lib/util.h"
 #include "wombat.h"
+
+const char progname[] = "fuzz";
 
 int LLVMFuzzerTestOneInput(const unsigned char *data, size_t size);
 
@@ -141,7 +146,7 @@ LLVMFuzzerTestOneInput(const unsigned char *data, size_t size)
 		return 0;
 
 	memset(&db, 0, sizeof db);
-	for (i = 0; i < sizeof str / sizeof str[0]; i++)
+	for (i = 0; i < NELEM(str); i++)
 		addstring(&db, str[i]);
 	db.nsaved = db.nstr;
 	memset(&in, 0, sizeof in);

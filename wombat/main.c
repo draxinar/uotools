@@ -6,12 +6,16 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "../lib/util.h"
 #include "wombat.h"
+
+const char progname[] = "wombat";
 
 static void
 usage(void)
@@ -23,85 +27,34 @@ usage(void)
 }
 
 /*
- * readfile reads path into b, with a zero byte after the last. It returns
- * -1 if it cannot.
- */
-static int
-readfile(const char *path, Buf *b)
-{
-	char block[8192];
-	FILE *f;
-	size_t n;
-	int status;
-
-	f = fopen(path, "rb");
-	if (f == NULL) {
-		warn("cannot open %s: %s", path, strerror(errno));
-		return -1;
-	}
-	do {
-		n = fread(block, 1, sizeof block, f);
-		bput(b, block, n);
-	} while (n == sizeof block);
-	status = 0;
-	if (ferror(f)) {
-		warn("cannot read %s: %s", path, strerror(errno));
-		status = -1;
-	}
-	fclose(f);
-	bputc(b, '\0');
-	b->n--;
-	return status;
-}
-
-/*
- * writestream writes b to f and closes it. It returns -1 if it cannot.
- */
-static int
-writestream(const char *path, FILE *f, const Buf *b)
-{
-	int failed;
-
-	failed = fwrite(b->p, 1, b->n, f) != b->n;
-	if (fclose(f) != 0 || failed) {
-		warn("cannot write %s: %s", path, strerror(errno));
-		return -1;
-	}
-	return 0;
-}
-
-/*
  * writefile writes b to path. It does so by way of path.tmp, so that a file
  * is always whole. It returns -1 if it cannot.
  */
 static int
 writefile(const char *path, const Buf *b)
 {
-	Buf tmp;
 	FILE *f;
-	int device, status;
+	char *tmp;
+	int device, failed;
 
 	device = isdevice(path);
-	memset(&tmp, 0, sizeof tmp);
-	bputs(&tmp, path);
-	if (!device)
-		bputs(&tmp, ".tmp");
-	bputc(&tmp, '\0');
-	f = fopen(tmp.p, "wb");
+	tmp = format(device ? "%s" : "%s.tmp", path);
+	f = fopen(tmp, "wb");
 	if (f == NULL) {
-		warn("cannot create %s: %s", tmp.p, strerror(errno));
-		free(tmp.p);
+		warn("cannot create %s: %s", tmp, strerror(errno));
+		free(tmp);
 		return -1;
 	}
-	status = writestream(path, f, b);
-	if (!device && status == 0 && rename(tmp.p, path) != 0) {
+	failed = fwrite(b->p, 1, b->n, f) != b->n;
+	failed |= fclose(f) != 0;
+	if (failed || (!device && rename(tmp, path) != 0)) {
 		warn("cannot write %s: %s", path, strerror(errno));
-		status = -1;
+		if (!device)
+			remove(tmp);
+		failed = 1;
 	}
-	if (!device && status < 0)
-		remove(tmp.p);
-	free(tmp.p);
-	return status;
+	free(tmp);
+	return failed ? -1 : 0;
 }
 
 /*
@@ -144,18 +97,6 @@ openstd(void)
 		fd = open("/dev/null", O_RDONLY);
 	while (fd >= 0 && fd <= STDERR_FILENO);
 	close(fd);
-}
-
-/*
- * differ checks that two paths are those of different files.
- */
-static void
-differ(const char *a, const char *b)
-{
-	if (issame(a, b)) {
-		warn("%s and %s are the same file", a, b);
-		exit(1);
-	}
 }
 
 int
@@ -204,15 +145,19 @@ main(int argc, char *argv[])
 	memset(&in, 0, sizeof in);
 	memset(&ref, 0, sizeof ref);
 	memset(&out, 0, sizeof out);
+	in.p = (char *)readfile(argv[0], &in.n);
+	if (refname != NULL)
+		ref.p = (char *)readfile(refname, &ref.n);
 	status = 0;
-	if (readfile(argv[0], &in) < 0 ||
-	    (refname != NULL && readfile(refname, &ref) < 0) ||
-	    (mode != 'f' && loadstrings(&db, sdb, mode == 'c') < 0) ||
+	if ((mode != 'f' && loadstrings(&db, sdb, mode == 'c') < 0) ||
 	    convert(mode, argv[0], &in, &ref, &db, &out) < 0 ||
 	    savestrings(&db, sdb) < 0 ||
-	    (argc == 2 ? writefile(argv[1], &out) :
-	    writestream("standard output", stdout, &out)) < 0)
+	    (argc == 2 && writefile(argv[1], &out) < 0)) {
 		status = 1;
+	} else if (argc == 1) {
+		fwrite(out.p, 1, out.n, stdout);
+		flush();
+	}
 	freestrings(&db);
 	free(in.p);
 	free(ref.p);

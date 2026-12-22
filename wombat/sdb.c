@@ -7,26 +7,20 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
+#include "../lib/util.h"
 #include "wombat.h"
 
 static void
 append(Strings *db, const char *s)
 {
-	size_t n;
-
-	if (db->nstr == db->capstr) {
-		db->capstr = db->capstr > 0 ? 2 * db->capstr : 1024;
-		db->str = erealloc(db->str, db->capstr * sizeof db->str[0]);
-	}
-	n = strlen(s) + 1;
-	db->str[db->nstr] = erealloc(NULL, n);
-	memmove(db->str[db->nstr], s, n);
-	db->nstr++;
+	db->str = grow(db->str, (size_t)db->nstr, sizeof db->str[0]);
+	db->str[db->nstr++] = check(strdup(s));
 }
 
 /*
@@ -202,11 +196,11 @@ appendfile(int fd, const Buf *b)
 }
 
 /*
- * savestrings adds the new entries to path, which loadstrings has opened,
- * with the line ends it has. It returns -1 if it cannot.
+ * savestrings adds the new entries to path, which loadstrings has opened, with
+ * the line ends it has, and closes it. It returns -1 if it cannot.
  */
 int
-savestrings(const Strings *db, const char *path)
+savestrings(Strings *db, const char *path)
 {
 	const char *eol;
 	Buf b;
@@ -227,7 +221,11 @@ savestrings(const Strings *db, const char *path)
 		bputs(&b, eol);
 	}
 	status = appendfile(fileno(db->file), &b);
-	if (status < 0)
+	if (status == 0) {
+		status = fclose(db->file);
+		db->file = NULL;
+	}
+	if (status != 0)
 		warn("cannot write %s: %s", path, strerror(errno));
 	free(b.p);
 	return status;

@@ -118,8 +118,8 @@ differ(const char *a, const char *b)
 }
 
 /*
- * readfile returns the n bytes of a file, for the caller to free. If it
- * cannot, it says why and exits.
+ * readfile returns the n bytes of a file and a zero behind them, for the caller
+ * to free. If it cannot, it says why and exits.
  */
 uint8_t *
 readfile(const char *path, size_t *n)
@@ -144,6 +144,7 @@ readfile(const char *path, size_t *n)
 		exit(1);
 	}
 	fclose(f);
+	p[*n] = 0;
 	return p;
 }
 

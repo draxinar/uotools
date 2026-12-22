@@ -3,10 +3,12 @@
  */
 
 #include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../lib/util.h"
 #include "wombat.h"
 
 /*
@@ -125,11 +127,11 @@ readcomment(Lexer *l, Buf *text)
 }
 
 /*
- * readstring reads a string. A backslash stands before a quote or a
+ * readquoted reads a string. A backslash stands before a quote or a
  * backslash in it.
  */
 static int
-readstring(Lexer *l, Buf *text)
+readquoted(Lexer *l, Buf *text)
 {
 	for (l->p++; *l->p != '"'; l->p++) {
 		if (*l->p == '\0' || *l->p == '\n') {
@@ -249,8 +251,7 @@ namedefaults(Script *s)
 		    next != SM_LBRACE && next != SM_RBRACE &&
 		    (next < TK_INT || next > TK_FORWARD)) {
 			t->type = T_ID;
-			t->text = erealloc(NULL, sizeof "default");
-			memcpy(t->text, "default", sizeof "default");
+			t->text = format("default");
 		}
 		next = t->type;
 	}
@@ -292,7 +293,7 @@ readsource(const Buf *in, Script *s)
 			status = readcomment(&l, &text);
 		} else if (*l.p == '"') {
 			t->type = T_STR;
-			status = readstring(&l, &text);
+			status = readquoted(&l, &text);
 		} else if (isdigit((unsigned char)*l.p) &&
 		    (last != TK_INHERITS || !isdecimal(l.p))) {
 			status = readnumber(&l, t);
@@ -455,7 +456,7 @@ checkbrackets(const Script *s)
 	const Token *lone, **open;
 	int i, type;
 
-	open = erealloc(NULL, (s->ntok + 1) * sizeof open[0]);
+	open = check(malloc(((size_t)s->ntok + 1) * sizeof open[0]));
 	lone = lonebracket(s, open);
 	free(open);
 	if (lone != NULL) {

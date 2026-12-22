@@ -8,9 +8,12 @@
  */
 
 #include <ctype.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../lib/util.h"
 #include "wombat.h"
 
 /*
@@ -23,7 +26,7 @@ struct Ref {
 };
 
 static int
-get16(const char *p)
+wordat(const char *p)
 {
 	return (unsigned char)p[0] | (unsigned char)p[1]<<8;
 }
@@ -65,11 +68,11 @@ typeat(const char *p, const char *end)
 {
 	int type, i;
 
-	if (end - p < 2 || get16(p) == 0)
+	if (end - p < 2 || wordat(p) == 0)
 		return -1;
 	for (type = 0; type < NTOKEN; type++) {
 		for (i = 0; i < 5; i++) {
-			if (tokens[type].value[i] == get16(p))
+			if (tokens[type].value[i] == wordat(p))
 				return end - p < size(type) ? -1 : type;
 		}
 	}
@@ -113,20 +116,20 @@ isname(const char *s, int prev)
 }
 
 /*
- * readstring reads the T_STR tokens at *pp, which make one string, and moves
+ * joinstrings reads the T_STR tokens at *pp, which make one string, and moves
  * *pp past them. It returns -1 if an entry is missing. The server drops the
  * first byte of an entry, and the last where another entry follows. It then
  * drops a quote at the end.
  */
 static int
-readstring(const char **pp, const char *end, const Strings *db, Buf *text)
+joinstrings(const char **pp, const char *end, const Strings *db, Buf *text)
 {
 	const char *s;
 	int status;
 
 	status = 0;
 	while (typeat(*pp, end) == T_STR) {
-		s = getstring(db, get16(*pp + 2));
+		s = getstring(db, wordat(*pp + 2));
 		*pp += 4;
 		if (s == NULL)
 			status = -1;
@@ -172,11 +175,11 @@ readbytecode(const Buf *in, const Strings *db, Script *s)
 		switch (type) {
 		case T_STR:
 			next = p;
-			status = readstring(&next, end, db, &text);
+			status = joinstrings(&next, end, db, &text);
 			t->text = text.p;
 			break;
 		case T_ID:
-			name = getstring(db, get16(p + 2));
+			name = getstring(db, wordat(p + 2));
 			if (name == NULL ||
 			    !isname(name, s->ntok > 1 ? t[-1].type : -1)) {
 				status = -1;
@@ -243,7 +246,7 @@ static void
 writetype(Buf *out, int type, Ref *ref)
 {
 	if (typeat(ref->p, ref->end) == type) {
-		put16(out, get16(ref->p));
+		put16(out, wordat(ref->p));
 		ref->p += size(type);
 	} else {
 		put16(out, tokens[type].value[0]);
@@ -296,7 +299,7 @@ copystring(Buf *out, const char *s, const Strings *db, Ref *ref)
 
 	start = ref->p;
 	memset(&b, 0, sizeof b);
-	same = readstring(&ref->p, ref->end, db, &b) == 0 &&
+	same = joinstrings(&ref->p, ref->end, db, &b) == 0 &&
 	    ref->p > start && strcmp(b.p, s) == 0;
 	free(b.p);
 	if (same)

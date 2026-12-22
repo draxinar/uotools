@@ -22,10 +22,7 @@ struct Buf {
 	size_t cap;
 };
 
-void warn(const char *fmt, ...);
 int isdevice(const char *path);
-int issame(const char *a, const char *b);
-void *erealloc(void *p, size_t n);
 void bput(Buf *b, const void *p, size_t n);
 void bputc(Buf *b, int c);
 void bputs(Buf *b, const char *s);
@@ -146,7 +143,6 @@ struct Script {
 	const char *file; /* for messages */
 	Token *tok;
 	int ntok;
-	int captok;
 };
 
 Token *addtoken(Script *s, int type);
@@ -166,7 +162,6 @@ typedef struct Strings Strings;
 struct Strings {
 	char **str;
 	int nstr;
-	int capstr;
 	int nsaved; /* entries in the file */
 	int crlf;   /* its lines end in \r\n */
 	int noeol;  /* its last line has no end */
@@ -180,7 +175,7 @@ const char *getstring(const Strings *db, int index);
 int findname(const Strings *db, const char *s);
 int findstring(const Strings *db, const char *s);
 int addstring(Strings *db, const char *s);
-int savestrings(const Strings *db, const char *path);
+int savestrings(Strings *db, const char *path);
 void freestrings(Strings *db);
 
 /*

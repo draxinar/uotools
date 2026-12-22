@@ -1,31 +1,17 @@
 /*
- * util.c: messages, memory and buffers.
+ * util.c: buffers and tokens.
  */
 
 #define _POSIX_C_SOURCE 200809L
 
-#include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
+#include "../lib/util.h"
 #include "wombat.h"
-
-/*
- * warn prints a message on standard error.
- */
-void
-warn(const char *fmt, ...)
-{
-	va_list ap;
-
-	fprintf(stderr, "wombat: ");
-	va_start(ap, fmt);
-	vfprintf(stderr, fmt, ap);
-	va_end(ap);
-	fprintf(stderr, "\n");
-}
 
 /*
  * isdevice reports whether path is something other than a regular file, such
@@ -40,34 +26,6 @@ isdevice(const char *path)
 }
 
 /*
- * issame reports whether two paths are those of one regular file.
- */
-int
-issame(const char *a, const char *b)
-{
-	struct stat sa, sb;
-
-	return stat(a, &sa) == 0 && stat(b, &sb) == 0 && S_ISREG(sa.st_mode) &&
-	    sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
-}
-
-/*
- * erealloc changes the size of the memory at p, and exits if it cannot.
- */
-void *
-erealloc(void *p, size_t n)
-{
-	void *q;
-
-	q = realloc(p, n);
-	if (q == NULL) {
-		warn("out of memory");
-		exit(1);
-	}
-	return q;
-}
-
-/*
  * bput appends the n bytes at p.
  */
 void
@@ -78,7 +36,7 @@ bput(Buf *b, const void *p, size_t n)
 	if (n > b->cap - b->n) {
 		while (n > b->cap - b->n)
 			b->cap = b->cap > 0 ? 2 * b->cap : 1024;
-		b->p = erealloc(b->p, b->cap);
+		b->p = check(realloc(b->p, b->cap));
 	}
 	memmove(b->p + b->n, p, n);
 	b->n += n;
@@ -113,10 +71,7 @@ addtoken(Script *s, int type)
 {
 	Token *t;
 
-	if (s->ntok == s->captok) {
-		s->captok = s->captok > 0 ? 2 * s->captok : 256;
-		s->tok = erealloc(s->tok, s->captok * sizeof s->tok[0]);
-	}
+	s->tok = grow(s->tok, (size_t)s->ntok, sizeof s->tok[0]);
 	t = &s->tok[s->ntok++];
 	memset(t, 0, sizeof *t);
 	t->type = type;
