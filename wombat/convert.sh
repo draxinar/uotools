@@ -92,44 +92,31 @@ fi
 
 mkdir -p "$DSTDIR"
 
-if [ "$MODE" = "-d" ]; then
-	echo "decoding $SRCDIR -> $DSTDIR (sdb: $SDB)"
-elif [ "$MODE" = "-f" ]; then
-	echo "formatting $SRCDIR -> $DSTDIR (sdb: $SDB)"
-else
-	echo "encoding $SRCDIR -> $DSTDIR (sdb: $SDB, ref: $REFDIR)"
-fi
-
-ok=0
 fail=0
 total=0
 
 for f in "$SRCDIR"/*.m; do
 	[ -f "$f" ] || continue
-	base="$(basename "$f")"
+	base="${f##*/}"
 	total=$((total + 1))
 
 	if [ "$MODE" = "-c" ]; then
 		if [ ! -f "$REFDIR/$base" ]; then
-			echo "  FAIL: $base (no reference in $REFDIR)" >&2
+			echo "convert.sh: $base: no reference in $REFDIR" >&2
 			fail=$((fail + 1))
 			continue
 		fi
-		if "$WOMBAT" -c -s "$SDB" -r "$REFDIR/$base" "$f" "$DSTDIR/$base"; then
-			ok=$((ok + 1))
-		else
-			echo "  FAIL: $base" >&2
+		if ! "$WOMBAT" -c -s "$SDB" -r "$REFDIR/$base" "$f" "$DSTDIR/$base"; then
+			echo "convert.sh: $base: failed" >&2
 			fail=$((fail + 1))
 		fi
-	else
-		if "$WOMBAT" "$MODE" -s "$SDB" "$f" "$DSTDIR/$base"; then
-			ok=$((ok + 1))
-		else
-			echo "  FAIL: $base" >&2
-			fail=$((fail + 1))
-		fi
+	elif ! "$WOMBAT" "$MODE" -s "$SDB" "$f" "$DSTDIR/$base"; then
+		echo "convert.sh: $base: failed" >&2
+		fail=$((fail + 1))
 	fi
 done
 
-echo "done: $ok/$total ok, $fail failed"
-[ "$fail" -eq 0 ]
+if [ "$fail" -ne 0 ]; then
+	echo "convert.sh: $fail of $total scripts failed" >&2
+	exit 1
+fi

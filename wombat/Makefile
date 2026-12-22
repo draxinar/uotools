@@ -20,6 +20,6 @@ clean:
 	rm -f $(OBJ) $(BIN)
 
 test: $(BIN)
-	./test.sh
+	@./test.sh
 
 .PHONY: all clean test

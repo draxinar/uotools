@@ -9,7 +9,7 @@ clean:
 
 # Run every suite.
 test:
-	@for d in $(SUBDIRS); do echo "=== $$d ==="; $(MAKE) -C $$d test || exit; done
+	@for d in $(SUBDIRS); do $(MAKE) --no-print-directory -C $$d test || exit; done
 
 # Run every suite with the address, leak and undefined behavior sanitizers.
 test-asan: clean

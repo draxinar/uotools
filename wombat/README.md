@@ -93,14 +93,5 @@ directory (for `-d` and `-f`) or the reference directory (for `-c`).
 
 ## Testing
 
-Run the round-trip test suite:
-
-```
-make test
-```
-
-Or directly:
-
-```
-./test.sh [scriptdir] [sdb.txt] [refdir]
-```
+`make test` decodes, encodes and formats every script of the demo server
+and compares the results with the originals.
