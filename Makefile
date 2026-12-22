@@ -1,4 +1,4 @@
-SUBDIRS = wombat
+SUBDIRS = uopatch wombat
 
 # Build every tool.
 all:
@@ -27,15 +27,16 @@ test-msan: clean
 fuzz:
 	@for d in $(FUZZDIRS); do $(MAKE) --no-print-directory -C $$d fuzz || exit; done
 
-FUZZDIRS = wombat
+FUZZDIRS = uopatch wombat
 
 SANFLAGS = -std=c99 -O1 -g -fno-omit-frame-pointer
 ASAN = -fsanitize=address,undefined
 MSAN = -fsanitize=memory
 
 # Check the C files as .clang-tidy says, and the scripts with shellcheck.
+# rtpatch.c is for Windows.
 tidy:
-	clang-tidy --quiet $(wildcard */*.c) -- -std=c99
+	clang-tidy --quiet $(filter-out uopatch/rtpatch.c,$(wildcard */*.c)) -- -std=c99
 	shellcheck $(wildcard */*.sh)
 
 .PHONY: all clean test test-asan test-msan fuzz tidy

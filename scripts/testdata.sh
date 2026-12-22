@@ -4,9 +4,9 @@
 #
 # usage: testdata.sh set ...
 #
-# A set is some files of a GitHub repository at a fixed commit, so every
-# run tests the same bytes. A set that is already there from the same source
-# is kept.
+# A set is some files of a GitHub repository at a fixed commit, or files of a
+# mirror with fixed checksums, so every run tests the same bytes. A set that is
+# already there from the same source is kept.
 
 set -euo pipefail
 
@@ -79,12 +79,48 @@ github() {
 	git init -q --object-format=sha1 "$new"
 	git -C "$new" config core.autocrlf false
 	git -C "$new" config maintenance.auto false
+	git -C "$new" lfs install --local --skip-repo >/dev/null 2>&1 || true
 	git -C "$new" remote add origin "$url"
 	git -C "$new" sparse-checkout set --no-cone "$@"
 	git -C "$new" fetch -q --depth 1 --filter=blob:none origin "$commit"
-	git -C "$new" checkout -q FETCH_HEAD
+	GIT_LFS_SKIP_SMUDGE=0 git -C "$new" checkout -q FETCH_HEAD
 	rm -rf -- "$new/.git"
+	if grep -rqm 1 '^version https://git-lfs' "$new"; then
+		echo "testdata.sh: $url needs Git LFS" >&2
+		exit 1
+	fi
 	keep "${source[@]}"
+}
+
+# download file url sha256: fetch a file of the mirror. It stalls at times, so
+# go on as long as more comes.
+download() {
+	local last=0 size
+
+	: >"$1"
+	until curl -fsS -C - --speed-time 20 -o "$1" "$2"; do
+		size=$(stat -c %s "$1")
+		if [ "$size" -eq "$last" ]; then
+			exit 1
+		fi
+		last=$size
+	done
+	echo "$3  $1" | sha256sum -c --quiet
+}
+
+# mirror set archive sha256: unpack an archive of UO patches into testdata/set.
+mirror() {
+	local url=https://mirror.ashkantra.de/patches/$2
+
+	if have "$@"; then
+		return
+	fi
+	needs curl bsdtar
+	fetching "$url"
+	download "$tmp/archive" "$url" "$3"
+	mkdir "$tmp/$1"
+	bsdtar -xf "$tmp/archive" -C "$tmp/$1"
+	keep "$@"
 }
 
 for set; do
@@ -94,6 +130,22 @@ for set; do
 		github scripts draxinar/uodemo \
 			77ca798a101a0eaa00ffe6703cae0a32a35907d3 \
 			/rundir/scripts/ /rundir/scripts.wombat/
+		;;
+	# Origin's patches from client 1.25.35 up to 4.0.11f, 0.2 GB
+	patches)
+		github patches Delphi79/Ultima-Online-OSI-Patch-Library \
+			6357df95c63f55f32ce10221fd731b05c3273ac6 '/[1-4]-*'
+		;;
+	# the client of The Second Age
+	client)
+		github client draxinar/uoclients \
+			6e9411097a47842af2d357cf6a15e11164c5a9a6 \
+			/client_1.25.35.exe
+		;;
+	# RTPatch 7.00, which came with 4.0.0p
+	dll)
+		mirror dll PatchServer/UOPatch-1.0%20by%20StaticZ.zip \
+			dc888541943f858efd15cd9d8ea9ef0c67febd17c9119c83dff56cd0030ac630
 		;;
 	*)
 		echo "testdata.sh: $set: no such set" >&2

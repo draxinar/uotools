@@ -1,8 +1,12 @@
+*.a
+*.exe
 *.o
 /testdata
+/uopatch/mkrtp
+/uopatch/uortp
 /wombat/wombat
 *-fuzz
-*-fuzz.log
+*-fuzz.*
 crash-*
 leak-*
 oom-*

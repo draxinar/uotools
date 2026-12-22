@@ -6,6 +6,7 @@ Tools for the data files of Ultima Online and of its 1998 demo server.
 [ouo](https://github.com/draxinar/ouo) is that server in C, and
 [rundir](https://github.com/draxinar/rundir) has its data.
 
+- [uopatch](uopatch/): list and apply the patches of the client
 - [wombat](wombat/): decode, encode and format Wombat scripts
 
 ## Build
@@ -21,8 +22,8 @@ make fuzz        feed random files to the readers
 make tidy        check the code with clang-tidy and shellcheck
 ```
 
-The suites read real game files. `scripts/testdata.sh` downloads them with git
-into `testdata/` on the first run and keeps them there.
+The suites read real game files. `scripts/testdata.sh` downloads them with git,
+Git LFS and curl into `testdata/` on the first run and keeps them there.
 
 Some functions are copies of those in ouo, and their comments say which.
 `scripts/sync.sh ouodir` lists what has changed there since.
