@@ -148,6 +148,44 @@ prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 is 'a string beside a name with its letters' \
 	"$(cat "$tmp/sdb.txt")" $'bank\n"an "\n"an "\na\n"an"'
 
+# New entries go after the bytes that sdb.txt has, whatever its line ends.
+printf 'a\r\n"b"\r\n' >"$tmp/sdb.txt"
+echo 'new = "string";' >"$tmp/in.m"
+prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+is 'sdb.txt with CRLF' "$(cat "$tmp/sdb.txt")" \
+	$'a\r\n"b"\r\n"b"\r\nnew\r\n"string"\r'
+printf 'a\n"b"' >"$tmp/sdb.txt"
+prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+is 'sdb.txt without a last line end' \
+	"$(cat "$tmp/sdb.txt")" $'a\n"b"\nnew\n"string"'
+: >"$tmp/sdb.txt"
+prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+is 'an empty sdb.txt' "$(cat "$tmp/sdb.txt")" $'new\n"string"'
+
+# Files that are missing, or that cannot grow.
+none='No such file or directory'
+fails 1 "wombat: cannot open $tmp/none: $none" \
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/none" "$tmp/out.m"
+fails 1 "wombat: cannot open $tmp/none: $none" \
+	./wombat -d -s "$tmp/none" "$tmp/in.m" "$tmp/out.m"
+fails 1 "wombat: cannot open $tmp/none: $none" \
+	./wombat -c -s "$tmp/sdb.txt" -r "$tmp/none" "$tmp/in.m" "$tmp/out.m"
+fails 1 "wombat: cannot read $tmp: Is a directory" \
+	./wombat -c -s "$tmp/sdb.txt" "$tmp" "$tmp/out.m"
+fails 1 "wombat: cannot read $tmp: Is a directory" \
+	./wombat -c -s "$tmp" "$tmp/in.m" "$tmp/out.m"
+fails 1 "wombat: cannot create $tmp/none/out.m.tmp: $none" \
+	./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/none/out.m"
+echo old >"$tmp/out.m"
+fails 1 "wombat: cannot write $tmp/out.m: File too large" \
+	limited 0 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+seq 1000 1204 | head -c 1024 >"$tmp/sdb.txt"
+cp "$tmp/sdb.txt" "$tmp/before"
+fails 1 "wombat: cannot write $tmp/sdb.txt: File too large" \
+	limited 1 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+same 'sdb.txt after a failed write' "$tmp/sdb.txt" "$tmp/before"
+is 'the output after failed writes' "$(cat "$tmp"/out.m*)" old
+
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'
 // top of the file
@@ -222,6 +260,9 @@ prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/messy.m" "$tmp/out.m"
 same 'the layout of a messy source' "$tmp/out.m" "$tmp/neat.m"
 prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/neat.m" "$tmp/out.m"
 same 'the layout of a formatted source' "$tmp/out.m" "$tmp/neat.m"
+cp "$tmp/messy.m" "$tmp/out.m"
+prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/out.m" "$tmp/out.m"
+same 'a source formatted in place' "$tmp/out.m" "$tmp/neat.m"
 is 'the bytecode of a formatted source' \
 	"$(encode "$(cat "$tmp/neat.m")")" "$(encode "$(cat "$tmp/messy.m")")"
 

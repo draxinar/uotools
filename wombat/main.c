@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,13 +39,19 @@ readfile(const char *path, Buf *b)
 	int status;
 
 	f = fopen(path, "rb");
-	if (f == NULL)
+	if (f == NULL) {
+		warn("cannot open %s: %s", path, strerror(errno));
 		return -1;
+	}
 	do {
 		n = fread(block, 1, sizeof block, f);
 		bput(b, block, n);
 	} while (n == sizeof block);
-	status = ferror(f) ? -1 : 0;
+	status = 0;
+	if (ferror(f)) {
+		warn("cannot read %s: %s", path, strerror(errno));
+		status = -1;
+	}
 	fclose(f);
 	bputc(b, '\0');
 	b->n--;
@@ -52,18 +59,35 @@ readfile(const char *path, Buf *b)
 }
 
 /*
- * writefile writes b to path. It returns -1 if it cannot.
+ * writefile writes b to path by way of path.tmp, so that path is always
+ * whole. It returns -1 if it cannot.
  */
 static int
 writefile(const char *path, const Buf *b)
 {
+	Buf tmp;
 	FILE *f;
+	int failed;
 
-	f = fopen(path, "wb");
-	if (f == NULL)
+	memset(&tmp, 0, sizeof tmp);
+	bputs(&tmp, path);
+	bputs(&tmp, ".tmp");
+	bputc(&tmp, '\0');
+	f = fopen(tmp.p, "wb");
+	if (f == NULL) {
+		warn("cannot create %s: %s", tmp.p, strerror(errno));
+		free(tmp.p);
 		return -1;
-	fwrite(b->p, 1, b->n, f);
-	fclose(f);
+	}
+	failed = fwrite(b->p, 1, b->n, f) != b->n;
+	failed |= fclose(f) != 0;
+	if (failed || rename(tmp.p, path) != 0) {
+		warn("cannot write %s: %s", path, strerror(errno));
+		remove(tmp.p);
+		free(tmp.p);
+		return -1;
+	}
+	free(tmp.p);
 	return 0;
 }
 
@@ -98,7 +122,7 @@ main(int argc, char *argv[])
 	const char *sdbpath, *refpath, *inpath, *outpath;
 	Strings db;
 	Buf in, ref, out;
-	int mode, status, nstr;
+	int mode, status;
 
 	argv0 = argv[0];
 	argc--;
@@ -143,27 +167,12 @@ main(int argc, char *argv[])
 	memset(&in, 0, sizeof in);
 	memset(&ref, 0, sizeof ref);
 	memset(&out, 0, sizeof out);
-	if (loadstrings(&db, sdbpath) < 0) {
-		warn("cannot load sdb: %s", sdbpath);
-		return 1;
-	}
-	if (readfile(inpath, &in) < 0) {
-		warn("cannot open %s", inpath);
-		return 1;
-	}
-	if (refpath != NULL)
-		readfile(refpath, &ref);
-
-	nstr = db.nstr;
 	status = 0;
-	if (convert(mode, inpath, &in, &ref, &db, &out) < 0) {
+	if (loadstrings(&db, sdbpath) < 0 || readfile(inpath, &in) < 0 ||
+	    (refpath != NULL && readfile(refpath, &ref) < 0) ||
+	    convert(mode, inpath, &in, &ref, &db, &out) < 0 ||
+	    savestrings(&db, sdbpath) < 0 || writefile(outpath, &out) < 0)
 		status = 1;
-	} else if (writefile(outpath, &out) < 0) {
-		warn("cannot create %s", outpath);
-		status = 1;
-	} else if (db.nstr > nstr) {
-		savestrings(&db, sdbpath);
-	}
 	freestrings(&db);
 	free(in.p);
 	free(ref.p);

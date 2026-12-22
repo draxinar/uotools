@@ -70,6 +70,12 @@ fails() {
 		"status $code: $want"
 }
 
+# limited blocks command ...: run a command that can write files of so many
+# blocks of 1,024 bytes.
+limited() {
+	(trap '' XFSZ && ulimit -f "$1" && shift && "$@")
+}
+
 # finish suite: print the result.
 finish() {
 	if [ "$failed" -gt 0 ]; then
