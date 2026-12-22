@@ -67,12 +67,37 @@ writefile(const char *path, const Buf *b)
 	return 0;
 }
 
+/*
+ * convert writes the script in to out, as mode says. It returns -1 if it
+ * cannot.
+ */
+static int
+convert(int mode, const char *file, const Buf *in, const Buf *ref,
+    Strings *db, Buf *out)
+{
+	Script s;
+	int status;
+
+	memset(&s, 0, sizeof s);
+	s.file = file;
+	status = 0;
+	if (mode == 'd')
+		readbytecode(in, db, &s);
+	else
+		status = readsource(in, &s);
+	if (status == 0 && mode == 'c')
+		writebytecode(&s, db, ref, out);
+	else if (status == 0)
+		writesource(&s, out);
+	freescript(&s);
+	return status;
+}
+
 int
 main(int argc, char *argv[])
 {
 	const char *sdbpath, *refpath, *inpath, *outpath;
 	Strings db;
-	Script script;
 	Buf in, ref, out;
 	int mode, status, nstr;
 
@@ -116,7 +141,6 @@ main(int argc, char *argv[])
 	inpath = argv[0];
 	outpath = argv[1];
 
-	memset(&script, 0, sizeof script);
 	memset(&in, 0, sizeof in);
 	memset(&ref, 0, sizeof ref);
 	memset(&out, 0, sizeof out);
@@ -132,24 +156,16 @@ main(int argc, char *argv[])
 		readfile(refpath, &ref);
 
 	nstr = db.nstr;
-	if (mode == 'd')
-		readbytecode(&in, &db, &script);
-	else
-		readsource(&in, &script);
-	if (mode == 'c')
-		writebytecode(&script, &db, &ref, &out);
-	else
-		writesource(&script, &out);
-
 	status = 0;
-	if (writefile(outpath, &out) < 0) {
+	if (convert(mode, inpath, &in, &ref, &db, &out) < 0) {
+		status = 1;
+	} else if (writefile(outpath, &out) < 0) {
 		warn("cannot create %s", outpath);
 		status = 1;
 	} else if (db.nstr > nstr) {
 		savestrings(&db, sdbpath);
 	}
 	freestrings(&db);
-	freescript(&script);
 	free(in.p);
 	free(ref.p);
 	free(out.p);

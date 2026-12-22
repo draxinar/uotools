@@ -132,11 +132,13 @@ struct Token {
 	int type;
 	uint32_t val; /* of T_BYTE, T_WORD and T_DWORD */
 	char *text;   /* of T_ID, T_STR without its quotes, and T_COMMENT */
+	int line;     /* in the source */
 	int nl;       /* the source has a line end before the token */
 };
 
 typedef struct Script Script;
 struct Script {
+	const char *file; /* for messages */
 	Token *tok;
 	int ntok;
 	int captok;
@@ -173,5 +175,5 @@ void freestrings(Strings *db);
  */
 void readbytecode(const Buf *in, const Strings *db, Script *s);
 void writebytecode(const Script *s, Strings *db, const Buf *ref, Buf *out);
-void readsource(const Buf *in, Script *s);
+int readsource(const Buf *in, Script *s);
 void writesource(const Script *s, Buf *out);

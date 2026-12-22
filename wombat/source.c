@@ -10,12 +10,13 @@
 #include "wombat.h"
 
 /*
- * Where the reader is in its text.
+ * Where the reader is in its text, which ends at a zero byte.
  */
 typedef struct Lexer Lexer;
 struct Lexer {
+	const char *file;
 	const char *p;
-	const char *end;
+	int line;
 };
 
 /*
@@ -74,40 +75,52 @@ isdeclaration(int type)
 }
 
 /*
- * skipspace moves past blanks, and reports whether a line ended.
+ * isword reports whether c can stand in a name or a number.
  */
 static int
+isword(int c)
+{
+	return isalnum(c) || c == '_';
+}
+
+static void
 skipspace(Lexer *l)
 {
-	int nl;
-
-	nl = 0;
-	for (; l->p < l->end && isspace((unsigned char)*l->p); l->p++) {
+	for (; isspace((unsigned char)*l->p); l->p++) {
 		if (*l->p == '\n')
-			nl = 1;
+			l->line++;
 	}
-	return nl;
 }
 
 /*
  * readcomment reads a comment, less the blanks at the end of a line.
  */
-static void
+static int
 readcomment(Lexer *l, Buf *text)
 {
 	const char *p, *end;
+	int line;
 
 	p = l->p;
 	l->p += 2;
 	if (p[1] == '/') {
-		while (l->p < l->end && *l->p != '\n')
+		while (*l->p != '\0' && *l->p != '\n')
 			l->p++;
 		for (end = l->p; isspace((unsigned char)end[-1]); end--)
 			;
 	} else {
-		while (l->p < l->end && (l->p[0] != '*' || l->p[1] != '/'))
-			l->p++;
-		l->p = l->end - l->p < 2 ? l->end : l->p + 2;
+		line = l->line;
+		for (; *l->p != '\0'; l->p++) {
+			if (l->p[0] == '*' && l->p[1] == '/')
+				break;
+			if (*l->p == '\n')
+				l->line++;
+		}
+		if (*l->p == '\0') {
+			warn("%s:%d: comment has no end", l->file, line);
+			return -1;
+		}
+		l->p += 2;
 		end = l->p;
 	}
 	for (; p < end; p++) {
@@ -117,50 +130,70 @@ readcomment(Lexer *l, Buf *text)
 		}
 		bputc(text, *p);
 	}
+	return 0;
 }
 
 /*
  * readstring reads a string. A backslash stands before a quote or a
  * backslash in it.
  */
-static void
+static int
 readstring(Lexer *l, Buf *text)
 {
-	for (l->p++; l->p < l->end && *l->p != '"'; l->p++) {
-		if (*l->p == '\\' && l->end - l->p > 1)
+	for (l->p++; *l->p != '"'; l->p++) {
+		if (*l->p == '\0' || *l->p == '\r' || *l->p == '\n') {
+			warn("%s:%d: string has no end", l->file, l->line);
+			return -1;
+		}
+		if (*l->p == '\\') {
 			l->p++;
+			if (*l->p != '"' && *l->p != '\\') {
+				warn("%s:%d: unknown escape in string",
+				    l->file, l->line);
+				return -1;
+			}
+		}
 		bputc(text, *l->p);
 	}
-	if (l->p < l->end)
-		l->p++;
+	l->p++;
+	return 0;
 }
 
 /*
  * readnumber reads a number. Four hexadecimal digits make it a T_WORD and
  * eight a T_DWORD, whatever its value.
  */
-static void
+static int
 readnumber(Lexer *l, Token *t)
 {
 	const char *start;
 	char *end;
+	unsigned long long v;
 	int digits;
 
 	start = l->p;
+	while (isword((unsigned char)*l->p))
+		l->p++;
 	digits = 0;
-	if (start[0] == '0' && tolower((unsigned char)start[1]) == 'x') {
-		t->val = (uint32_t)strtoul(start, &end, 16);
+	if (start[0] == '0' && (start[1] == 'x' || start[1] == 'X')) {
+		v = strtoull(start, &end, 16);
 		digits = (int)(end - start - 2);
 	} else {
-		t->val = (uint32_t)strtoul(start, &end, 10);
+		v = strtoull(start, &end, 10);
 	}
-	l->p = end;
-	if (digits >= 8 || t->val > 0xFFFF)
+	if (end != l->p || v > 0xFFFFFFFF) {
+		warn("%s:%d: bad number %.*s", l->file, l->line,
+		    (int)(l->p - start), start);
+		return -1;
+	}
+	t->val = (uint32_t)v;
+	if (digits >= 8 || v > 0xFFFF)
 		t->type = T_DWORD;
-	else if (digits >= 4 || t->val > 0xFF)
+	else if (digits >= 4 || v > 0xFF)
 		t->type = T_WORD;
 	else
 		t->type = T_BYTE;
+	return 0;
 }
 
 /*
@@ -172,7 +205,7 @@ readword(Lexer *l, Token *t, Buf *text)
 	const char *start;
 
 	start = l->p;
-	while (isalnum((unsigned char)*l->p) || *l->p == '_')
+	while (isword((unsigned char)*l->p))
 		l->p++;
 	t->type = tokentype(start, l->p - start);
 	if (t->type < 0) {
@@ -184,10 +217,10 @@ readword(Lexer *l, Token *t, Buf *text)
 /*
  * readsymbol reads an operator or a punctuation mark.
  */
-static void
-readsymbol(Lexer *l, Token *t, Buf *text)
+static int
+readsymbol(Lexer *l, Token *t)
 {
-	int n;
+	int n, c;
 
 	n = 2;
 	t->type = tokentype(l->p, n);
@@ -196,10 +229,13 @@ readsymbol(Lexer *l, Token *t, Buf *text)
 		t->type = tokentype(l->p, n);
 	}
 	if (t->type < 0) {
-		t->type = T_ID;
-		bputc(text, *l->p);
+		c = (unsigned char)*l->p;
+		warn(isprint(c) ? "%s:%d: unexpected character %c" :
+		    "%s:%d: unexpected character 0x%02X", l->file, l->line, c);
+		return -1;
 	}
 	l->p += n;
+	return 0;
 }
 
 /*
@@ -231,37 +267,46 @@ namedefaults(Script *s)
 
 /*
  * readsource splits source text into tokens and comments. A zero byte
- * follows the text in its buffer.
+ * follows the text in its buffer. It returns -1 if there is a mistake in
+ * the text.
  */
-void
+int
 readsource(const Buf *in, Script *s)
 {
 	Lexer l;
 	Token *t;
 	Buf text;
-	int nl;
+	int line, status;
 
+	if (strlen(in->p) != in->n) {
+		warn("%s: not a text file", s->file);
+		return -1;
+	}
+	l.file = s->file;
 	l.p = in->p;
-	l.end = l.p + in->n;
-	for (;;) {
-		nl = skipspace(&l);
-		if (l.p >= l.end)
+	l.line = 1;
+	status = 0;
+	while (status == 0) {
+		line = l.line;
+		skipspace(&l);
+		if (*l.p == '\0')
 			break;
 		t = addtoken(s, -1);
-		t->nl = nl;
+		t->line = l.line;
+		t->nl = l.line > line;
 		memset(&text, 0, sizeof text);
 		if (l.p[0] == '/' && (l.p[1] == '/' || l.p[1] == '*')) {
 			t->type = T_COMMENT;
-			readcomment(&l, &text);
+			status = readcomment(&l, &text);
 		} else if (*l.p == '"') {
 			t->type = T_STR;
-			readstring(&l, &text);
+			status = readstring(&l, &text);
 		} else if (isdigit((unsigned char)*l.p)) {
-			readnumber(&l, t);
-		} else if (isalpha((unsigned char)*l.p) || *l.p == '_') {
+			status = readnumber(&l, t);
+		} else if (isword((unsigned char)*l.p)) {
 			readword(&l, t, &text);
 		} else {
-			readsymbol(&l, t, &text);
+			status = readsymbol(&l, t);
 		}
 		if (t->type == T_COMMENT || t->type == T_STR ||
 		    t->type == T_ID) {
@@ -270,6 +315,7 @@ readsource(const Buf *in, Script *s)
 		}
 	}
 	namedefaults(s);
+	return status;
 }
 
 /*

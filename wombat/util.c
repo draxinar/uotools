@@ -107,5 +107,4 @@ freescript(Script *s)
 	for (i = 0; i < s->ntok; i++)
 		free(s->tok[i].text);
 	free(s->tok);
-	memset(s, 0, sizeof *s);
 }

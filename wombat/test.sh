@@ -178,6 +178,30 @@ prints 'a b 0x05 c;' format 'a b 5 c;'
 prints $'/* a\nb */' format $'/* a\r\r\r\nb */\r'
 prints $'/* *\r/ */' format $'/* *\r/ */'
 
+# A mistake in the source leaves the output and sdb.txt alone.
+# mistake message source: check what wombat says about a source.
+mistake() {
+	fails 1 "wombat: $tmp/in.m:$1" encode "$2"
+	fails 1 "wombat: $tmp/in.m:$1" format "$2"
+}
+rm "$tmp/out.m"
+mistake '2: comment has no end' $'a = 1; /* one */\n/* two\nb = 2;'
+mistake '2: string has no end' $'a = "one";\nb = "two;\nc = 3;'
+mistake '1: string has no end' 'new = "'
+mistake '1: unknown escape in string' 'new = "a\n";'
+mistake '3: unexpected character :' $'/* 1\n2 */\nnew : 2;'
+mistake '1: unexpected character 0x07' $'new \a 2;'
+mistake '1: bad number 0x' 'new = 0x;'
+mistake '1: bad number 12g' 'new = 12g;'
+mistake '1: bad number 0x100000000' 'new = 0x100000000;'
+mistake '1: bad number 99999999999999999999' 'new = 99999999999999999999;'
+is 'sdb.txt after mistakes' "$(cat "$tmp/sdb.txt")" $'a\n"b"'
+is 'the output after mistakes' "$([ ! -e "$tmp/out.m" ] || echo exists)" ''
+prints 8f18ffffffff3207175d01003207 encode '4294967295; "b";'
+unhex 10350000 >"$tmp/in.m"
+fails 1 "wombat: $tmp/in.m: not a text file" \
+	./wombat -f -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+
 # Every script of the demo server decodes to its reference source. From
 # that source, -r rebuilds the original bytes, and an encoder without -r
 # writes bytes that decode to the same source. So does one that gets the
