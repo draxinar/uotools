@@ -163,7 +163,10 @@ struct Strings {
 	char **str;
 	int nstr;
 	int capstr;
-	int crlf; /* the lines end in \r\n */
+	int nsaved; /* entries in the file */
+	int crlf;   /* its lines end in \r\n */
+	int noeol;  /* its last line has no end */
+	int copied; /* a line of it stands there twice in a row */
 };
 
 int loadstrings(Strings *db, const char *path);

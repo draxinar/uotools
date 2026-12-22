@@ -51,7 +51,7 @@ format() {
 small='inherits a;
 trigger use { a = 0x01; a = 0x0203; a = 0x04050607; a = "b"; }'
 want=be31103500003207
-want+=b309103502009e3a
+want+=b309103503009e3a
 want+=10350000161fbd17013207
 want+=10350000161f605b03023207
 want+=10350000161f8f18070605043207
@@ -59,7 +59,7 @@ want+=10350000161f175d01003207
 want+=b77e
 prints "$want" encode "$small"
 is 'a new name goes to the end of sdb.txt' \
-	"$(cat "$tmp/sdb.txt")" $'a\n"b"\nuse'
+	"$(cat "$tmp/sdb.txt")" $'a\n"b"\n"b"\nuse'
 
 prints "$want" encode '// a comment
 inherits a; /* two
@@ -76,21 +76,32 @@ prints 310b00001613bd1702f63b encode 'a = 2;' 310b000016133b0901000000f63b
 
 # A variable can be called default. The word is the keyword before a
 # statement, a brace or the end.
-prints f1301035020032073d5d103500000c3910350200b3393207 \
+prints f1301035030032073d5d103500000c3910350300b3393207 \
 	encode 'int default; default a(default);'
-prints 10350000161f103502003207103502003d263d5d \
+prints 10350000161f103503003207103503003d263d5d \
 	encode 'a = default /* a */; default ^ default'
 prints 3d5d9e3a3d5db77e3d5dc2123d5d3d5d \
 	encode 'default { default } default if default default'
 
 # The server adds the last line of sdb.txt twice, so index 2 of 2 is "b".
+# The first addition writes that line again, which keeps the index. A last
+# line without an end stays alone.
 prints 'a = "b";' decode 10350000161f175d02003207
+prints 175d02003207 encode '"b";' 175d02003207
+prints 175d02003207103503003207 encode '"b"; new;' 175d02003207
+echo 'more;' >"$tmp/in.m"
+prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+is 'sdb.txt after two additions' "$(cat "$tmp/sdb.txt")" \
+	$'a\n"b"\n"b"\nnew\nmore'
+printf 'a\n"b"' >"$tmp/sdb.txt"
+fails 1 "wombat: $tmp/ref.m: byte 0: sdb.txt has no such string" \
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/ref.m" "$tmp/out.m"
 
 # String tokens in a row make one string, which takes one token without -r.
 prints '"bb";' decode 175d01001d0a01003207
 prints 175d01001d0a01003207 encode '"bb";' 175d01001d0a01003207
-prints 175d0200f63b encode '"new";' 175d01001d0a0100f63b
-prints 175d02003207 encode '"bb";'
+prints 175d0300f63b encode '"new";' 175d01001d0a0100f63b
+prints 175d03003207 encode '"bb";'
 
 # damaged offset message bytes: check what wombat says about bytecode.
 damaged() {
@@ -114,14 +125,14 @@ done
 # An entry of sdb.txt fits the 1,024 bytes the server has for a line, or the
 # 128 for a name, and its index fits in 16 bits.
 long=$(printf '%01019d' 0)
-prints 175d02003207 encode "\"$long\";"
+prints 175d03003207 encode "\"$long\";"
 is 'the longest line of sdb.txt' "$(wc -L <"$tmp/sdb.txt")" 1021
 fails 1 "wombat: $tmp/in.m:2: more than 1019 characters" \
 	encode $'\n'"\"0$long\";"
 long=$(printf 'a%0126d' 0)
-prints 103502003207 encode "$long;"
+prints 103503003207 encode "$long;"
 fails 1 "wombat: $tmp/in.m:1: more than 127 characters" encode "a$long;"
-seq 65535 >"$tmp/sdb.txt"
+seq 65534 >"$tmp/sdb.txt"
 echo 'last;' >"$tmp/in.m"
 prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 is 'the last index' "$(bytes "$tmp/out.m")" 1035ffff3207
@@ -135,7 +146,7 @@ printf 'bank\n"an "\n' >"$tmp/sdb.txt"
 echo 'a = "an";' >"$tmp/in.m"
 prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 is 'a string beside a name with its letters' \
-	"$(cat "$tmp/sdb.txt")" $'bank\n"an "\na\n"an"'
+	"$(cat "$tmp/sdb.txt")" $'bank\n"an "\n"an "\na\n"an"'
 
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'

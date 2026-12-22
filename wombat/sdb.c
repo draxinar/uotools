@@ -44,14 +44,18 @@ loadstrings(Strings *db, const char *path)
 		return -1;
 	while (fgets(line, sizeof line, f) != NULL) {
 		len = strlen(line);
-		if (len > 0 && line[len-1] == '\n')
+		db->noeol = len == 0 || line[len-1] != '\n';
+		if (!db->noeol)
 			line[--len] = '\0';
 		if (len > 0 && line[len-1] == '\r') {
 			line[--len] = '\0';
 			db->crlf = 1;
 		}
+		if (db->nstr > 0 && strcmp(line, db->str[db->nstr-1]) == 0)
+			db->copied = 1;
 		append(db, line);
 	}
+	db->nsaved = db->nstr;
 	status = ferror(f) ? -1 : 0;
 	fclose(f);
 	return status;
@@ -59,16 +63,16 @@ loadstrings(Strings *db, const char *path)
 
 /*
  * getstring returns an entry, or NULL if there is none. The server looks
- * for the end of the file before it reads a line, so it adds the last line
- * once more, and the entry after the last is the last again. The demo's
- * tutdragon.m has the index of that extra entry.
+ * for the end of the file before it reads a line. If the last line has an
+ * end, it adds that line once more, and the demo's tutdragon.m has the
+ * index of the copy.
  *
  * ouo b329347d wombat.c CScriptStringDB_Get, 0x00401381
  */
 const char *
 getstring(const Strings *db, int index)
 {
-	if (index == db->nstr && index > 0)
+	if (index == db->nstr && index == db->nsaved && index > 0 && !db->noeol)
 		index--;
 	return index < db->nstr ? db->str[index] : NULL;
 }
@@ -111,11 +115,14 @@ findstring(const Strings *db, const char *s)
 
 /*
  * addstring adds a copy of s and returns its index, or -1 if there are as
- * many entries as an index can tell apart.
+ * many entries as an index can tell apart. The first addition to a file
+ * starts with its last line, so that the index of the server's copy stays.
  */
 int
 addstring(Strings *db, const char *s)
 {
+	if (db->nstr == db->nsaved && db->nstr > 0 && !db->noeol && !db->copied)
+		append(db, db->str[db->nstr-1]);
 	if (db->nstr >= MAXENTRY)
 		return -1;
 	append(db, s);
