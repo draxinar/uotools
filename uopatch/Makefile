@@ -3,14 +3,15 @@ AR ?= ar
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = uochain uortp
+BIN = uochain uopatch uortp
 LIB = librtp.a
-TESTBIN = mkrtp
-TESTS = uochain-test.sh uortp-test.sh
+TESTBIN = mkrtp serve
+TESTS = uochain-test.sh uopatch-test.sh uortp-test.sh
 
 LIBSRC = apply.c catalog.c diff.c huff.c rtp.c verinfo.c
-SRC = $(LIBSRC) mkrtp.c patpat.c uochain.c uortp.c util.c
-HDR = catalog.h pack.h patpat.h rtp.h util.h
+SRC = $(LIBSRC) mkrtp.c patpat.c proto.c serve.c uochain.c uopatch.c \
+	uortp.c util.c
+HDR = catalog.h pack.h patpat.h proto.h rtp.h util.h
 LIBOBJ = $(LIBSRC:.c=.o)
 OBJ = $(SRC:.c=.o)
 FUZZFLAGS = -std=c99 -O1 -g -fsanitize=fuzzer,address,undefined \
@@ -24,7 +25,9 @@ all: $(BIN)
 $(BIN) $(TESTBIN): %: %.o util.o $(LIB)
 	$(CC) $(LDFLAGS) -o $@ $(filter %.o,$^) $(LIB)
 
-uochain: patpat.o
+uochain uopatch: patpat.o
+
+uopatch: proto.o
 
 $(LIB): $(LIBOBJ)
 	$(AR) rcs $@ $(LIBOBJ)

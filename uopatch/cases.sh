@@ -113,6 +113,26 @@ files() {
 	tree "$1" | grep -aiv '^\(.*/\)\?verinfo=\|^Win32_\|^.\?$'
 }
 
+# num number ...: write numbers as in proto.h.
+num() {
+	local n x
+
+	for n; do
+		printf -v x %08x "$n"
+		printf %b "\x${x:0:2}\x${x:2:2}\x${x:4:2}\x${x:6:2}"
+	done
+}
+
+# str text ...: write strings.
+str() {
+	local s
+
+	for s; do
+		num ${#s}
+		printf %s "$s"
+	done
+}
+
 # cases command: make a patch of each case below, and run the command with the
 # case's kind and name. $tmp/case.rtp is the patch of the file in $tmp/case,
 # and $tmp/new is what the file should become.

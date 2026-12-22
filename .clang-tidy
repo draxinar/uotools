@@ -1,6 +1,7 @@
 # clang-tidy's bug finders. The checks turned off fire on ordinary C:
 # void * conversions, int lengths and flags, parameters of one type, a
-# switch without a default, _POSIX_C_SOURCE, and buffers sized from a file.
+# switch without a default, _POSIX_C_SOURCE, buffers sized from a file,
+# and a command in the arguments.
 Checks: >
   -*,
   bugprone-*,
@@ -13,5 +14,6 @@ Checks: >
   -bugprone-signed-bitwise,
   -bugprone-switch-missing-default-case,
   -bugprone-unhandled-code-paths,
+  -clang-analyzer-optin.taint.GenericTaint,
   -clang-analyzer-security.ArrayBound
 WarningsAsErrors: '*'

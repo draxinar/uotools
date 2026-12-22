@@ -153,6 +153,27 @@ patpat_peek(Verinfo *v, const char *patch)
 }
 
 /*
+ * patpat_peekdir changes the numbers in v as the client in dir will do when it
+ * starts the next time, if patpat.def is there.
+ */
+void
+patpat_peekdir(Verinfo *v, const char *dir)
+{
+	char *path;
+	uint8_t *p;
+	size_t n;
+
+	path = check(rtp_findfile(dir, filename));
+	p = rtp_readfile(path, &n);
+	if (p != NULL)
+		run(p, n, v, NULL, 0);
+	else if (errno != ENOENT)
+		error("%s: %s", path, strerror(errno));
+	free(p);
+	free(path);
+}
+
+/*
  * patpat_number returns the number that a client has in a component once it
  * has started after a patch, or -1 if the patch gives it none. For a patch that
  * cannot be read it is the one in the .pat file.

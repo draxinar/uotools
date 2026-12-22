@@ -108,6 +108,32 @@ dir: files of the last minute can be empty.
 In this directory, `make test-trees` rebuilds every client from 1.25.35g to
 7.0.24.2 out of the patches of the mirror, 2.8 GB. It needs curl and bsdtar.
 
+## uopatch
+
+uopatch brings a client up to date from a patch server, as the client's own
+`uopatch.exe` did.
+
+```
+uopatch [-nv] [-p port] [-s host] [-V version] [dir]
+
+  -n           only get the files, into dir/patch
+  -p port      the port of the server
+  -s host      the server
+  -v           print what uopatch gets, and what becomes of each file
+  -V version   stop at this version
+```
+
+dir is the directory of a client, by default the current one. Without `-s`
+and `-p` the server is the one that the client's `Vercfg.cfg` names, or
+`vercfg` before 4.0.0p, or else port 8888 of localhost.
+
+uopatch tells the server the numbers in `verinfo` and gets the patches that
+come after them. It applies each one when it has it, does what `patpat.def`
+says, removes the patch and updates `verinfo`. If uopatch is interrupted, it
+goes on from there the next time, to the same version or a later one. It stops
+at a file that is missing or another version than the patch needs, as the
+original does. uochain goes on with the others.
+
 ## The original library
 
 `librtp.a` holds the code for other programs, with its functions in `rtp.h`

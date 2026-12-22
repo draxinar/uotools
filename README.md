@@ -6,8 +6,8 @@ Tools for the data files of Ultima Online and of its 1998 demo server.
 [ouo](https://github.com/draxinar/ouo) is that server in C, and
 [rundir](https://github.com/draxinar/rundir) has its data.
 
-- [uopatch](uopatch/): apply the patches of the client, and bring it to any
-  version
+- [uopatch](uopatch/): apply and get the patches of the client, and bring it to
+  any version
 - [wombat](wombat/): decode, encode and format Wombat scripts
 
 ## Build
