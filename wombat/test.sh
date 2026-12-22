@@ -15,11 +15,7 @@ bytes() {
 
 # unhex bytes: write bytes that are given in hexadecimal.
 unhex() {
-	local i
-
-	for ((i = 0; i < ${#1}; i += 2)); do
-		printf '%b' "\\x${1:i:2}"
-	done
+	printf '%b' "$(printf %s "$1" | sed 's/../\\x&/g')"
 }
 
 # encode source [bytes]: encode source text against the strings a and "b",
@@ -128,6 +124,32 @@ prints '"bb";' decode 175d01001d0a01003207
 prints 175d01001d0a01003207 encode '"bb";' 175d01001d0a01003207
 prints 175d0300f63b encode '"new";' 175d01001d0a0100f63b
 prints 175d03003207 encode '"bb";'
+
+# Every pair of tokens stays apart in source text. T_OFFSET has no text and
+# comes back from the reference. The word default is left out, as it is a
+# name before some of the others.
+codes=$(sed -n 's/^\t\[\(.*\)\] = .* { 0x\(..\)\(..\),.*/\1 \3\2/p' tokens.c |
+	awk '
+	$1 == "TK_DEFAULT" { next }
+	$1 == "T_ID" { $2 = $2 "0000" }
+	$1 == "T_STR" { $2 = $2 "0100" }
+	$1 == "T_BYTE" { $2 = $2 "01" }
+	$1 == "T_WORD" { $2 = $2 "2301" }
+	$1 == "T_DWORD" { $2 = $2 "67452301" }
+	{ print tolower($2) }')
+is 'the number of token types' "$(wc -l <<<"$codes")" 58
+pairs=
+for i in $codes; do
+	for j in $codes; do
+		pairs+=$i$j
+	done
+done
+unhex "$pairs" >"$tmp/in.m"
+prints '' ./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/pairs.m"
+is 'the bytecode of every token pair' \
+	"$(encode "$(cat "$tmp/pairs.m")" "$pairs")" "$pairs"
+is 'the layout of every token pair' \
+	"$(format "$(cat "$tmp/pairs.m")")" "$(cat "$tmp/pairs.m")"
 
 # damaged offset message bytes: check what wombat says about bytecode.
 damaged() {
@@ -356,6 +378,7 @@ is 'the bytecode of a formatted source' \
 	"$(encode "$(cat "$tmp/neat.m")")" "$(encode "$(cat "$tmp/messy.m")")"
 
 prints 'a b 0x05 c;' format 'a b 5 c;'
+prints $'a++;\na = b + ++ c;' format 'a++; a = b + ++c;'
 prints $'/* a\nb */' format $'/* a\r\r\r\nb */\r'
 prints $'/* *\r/ */' format $'/* *\r/ */'
 

@@ -320,9 +320,12 @@ isspaced(int prev, int type)
 	case SM_RBRACE:
 	case SM_LBRACKET:
 	case SM_RBRACKET:
+		return 0;
 	case OP_INC:
 	case OP_DEC:
-		return 0;
+		if (prev == T_ID || prev == SM_RBRACKET)
+			return 0;
+		break;
 	case SM_COMMA:
 		return iskind(prev);
 	case SM_RPAREN:
