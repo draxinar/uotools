@@ -398,22 +398,76 @@ lonebracket(const Script *s, const Token **open)
 }
 
 /*
- * checkbrackets returns -1 if a bracket has no partner. The server hangs on
- * one that stays open, and drops the rest of a function after a } too many.
+ * closingparen returns the index of the partner of the ( at i.
+ */
+static int
+closingparen(const Script *s, int i)
+{
+	int depth;
+
+	depth = 1;
+	while (depth > 0) {
+		i++;
+		if (s->tok[i].type == SM_LPAREN)
+			depth++;
+		else if (s->tok[i].type == SM_RPAREN)
+			depth--;
+	}
+	return i;
+}
+
+/*
+ * lacksbracket returns the bracket that the statement at i lacks, or -1.
+ */
+static int
+lacksbracket(const Script *s, int i)
+{
+	switch (s->tok[i].type) {
+	case TK_IF:
+	case TK_WHILE:
+	case TK_FOR:
+	case TK_SWITCH:
+		if (typeafter(s, i) != SM_LPAREN)
+			return SM_LPAREN;
+		i = closingparen(s, nexttoken(s, i));
+		break;
+	case TK_ELSE:
+		break;
+	default:
+		return -1;
+	}
+	return typeafter(s, i) == SM_LBRACE ? -1 : SM_LBRACE;
+}
+
+/*
+ * checkbrackets returns -1 if a bracket has no partner, or if a statement
+ * lacks its brackets. The server hangs on one that stays open, and drops the
+ * rest of a function after a } too many. It takes whatever stands in the place
+ * of a { for one, so it reads else if as else.
  */
 int
 checkbrackets(const Script *s)
 {
 	const Token *lone, **open;
+	int i, type;
 
 	open = erealloc(NULL, (s->ntok + 1) * sizeof open[0]);
 	lone = lonebracket(s, open);
 	free(open);
-	if (lone == NULL)
-		return 0;
-	warn("%s:%d: %s has no %s", s->file, lone->line,
-	    tokens[lone->type].text, tokens[partner(lone->type)].text);
-	return -1;
+	if (lone != NULL) {
+		warn("%s:%d: %s has no %s", s->file, lone->line,
+		    tokens[lone->type].text, tokens[partner(lone->type)].text);
+		return -1;
+	}
+	for (i = 0; i < s->ntok; i++) {
+		type = lacksbracket(s, i);
+		if (type >= 0) {
+			warn("%s:%d: %s has no %s", s->file, s->tok[i].line,
+			    tokens[s->tok[i].type].text, tokens[type].text);
+			return -1;
+		}
+	}
+	return 0;
 }
 
 /*

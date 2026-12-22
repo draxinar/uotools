@@ -102,8 +102,8 @@ prints f1301035030032073d5d103500000c3910350300b3393207 \
 	encode 'int default; default a(default);'
 prints 10350000161f103503003207103503003d263d5d \
 	encode 'a = default /* a */; default ^ default'
-prints 3d5d9e3a3d5db77e3d5dc2123d5d3d5d \
-	encode 'default { default } default if default default'
+prints 3d5d9e3a3d5db77e3d5d0d7f3d5d3d5d \
+	encode 'default { default } default break default default'
 
 # The server adds the last line of sdb.txt twice, so index 2 of 2 is "b".
 # The first addition writes that line again, which keeps the index. A last
@@ -126,18 +126,20 @@ prints 175d0300f63b encode '"new";' 175d01001d0a0100f63b
 prints 175d03003207 encode '"bb";'
 
 # Every pair of tokens stays apart in source text, where brackets have their
-# partners. T_OFFSET has no text and comes back from the reference. The word
-# default is left out, as it is a name before some of the others.
+# partners and statements their brackets. T_OFFSET has no text and comes back
+# from the reference. The word default is left out, as it is a name before some
+# of the others.
 codes=$(sed -n 's/^\t\[\(.*\)\] = .* { 0x\(..\)\(..\),.*/\1 \3\2/p' tokens.c |
 	awk '
-	$1 == "TK_DEFAULT" || $1 ~ /^SM_[LR]/ { next }
+	$1 == "TK_DEFAULT" || $1 ~ /^SM_[LR]/ ||
+	    $1 ~ /^TK_(IF|ELSE|WHILE|FOR|SWITCH)$/ { next }
 	$1 == "T_ID" { $2 = $2 "0000" }
 	$1 == "T_STR" { $2 = $2 "0100" }
 	$1 == "T_BYTE" { $2 = $2 "01" }
 	$1 == "T_WORD" { $2 = $2 "2301" }
 	$1 == "T_DWORD" { $2 = $2 "67452301" }
 	{ print tolower($2) }')
-is 'the number of token types' "$(wc -l <<<"$codes")" 52
+is 'the number of token types' "$(wc -l <<<"$codes")" 47
 brackets='0c39,b339 9e3a,b77e 9d40,0209'
 pairs=
 for i in $codes; do
@@ -147,6 +149,11 @@ for i in $codes; do
 	for j in $brackets; do
 		pairs+=$i${j%,*}$i${j#*,}$i
 	done
+	# if, while, for and switch, and then else
+	for j in c212 0631 aa7d b004; do
+		pairs+=$i${j}0c39${i}b3399e3a${i}b77e
+	done
+	pairs+=${i}05339e3a${i}b77e
 done
 for i in $brackets; do
 	for j in $brackets; do
@@ -418,7 +425,8 @@ mistake '1: bad number 12g' 'new = 12g;'
 mistake '1: bad number 0x100000000' 'new = 0x100000000;'
 mistake '1: bad number 99999999999999999999' 'new = 99999999999999999999;'
 
-# lone message source: check what -c says about a bracket without a partner.
+# lone message source: check what -c says about a bracket without a partner, or
+# a statement without its brackets.
 lone() {
 	fails 1 "wombat: $tmp/in.m:$1" encode "$2"
 }
@@ -431,9 +439,20 @@ lone '3: } has no {' $'a {\n}\n}'
 lone '1: ( has no )' 'a = ("(" /* ) */'
 lone '1: ) has no (' 'a = b)'
 lone '1: ) has no (' 'a = b) // c;'
+lone '2: if has no {' $'a {\n\tif (b)\n\t\tc(d);\n}'
+lone '3: else has no {' $'a {\n\tif (b) {\n\t} else if (c) {\n\t}\n}'
+lone '2: while has no {' $'{\n\twhile ((a) || (b)) /* { */ c();\n}'
+lone '1: for has no {' 'for (a = 1; a < 2; a++);'
+lone '1: switch has no {' 'switch(a)'
+lone '1: else has no {' 'else'
+lone '1: if has no (' 'if'
+lone '1: while has no (' 'while { }'
+lone '2: if has no {' $'if (a) {\nif (b) c;\n}\nelse d;'
 is 'sdb.txt after mistakes' "$(cat "$tmp/sdb.txt")" $'a\n"b"'
 prints 10350000161f10350300b3393207 encode 'a = b);'
 prints 10350000161f10350300b3393207 encode $'a = b) /* c */ // d\n;'
+prints c2120c3910350000b3399e3ab77e05339e3ab77e encode \
+	$'if // a\n(a /* ) */) /* b */\n{ } // c\nelse /* if */ { }'
 cp "$tmp/neat.m" "$tmp/old.m"
 echo '"' >"$tmp/in.m"
 fails 1 "wombat: $tmp/in.m:1: string has no end" \
