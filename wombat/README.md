@@ -72,9 +72,9 @@ the original as a reference:
 ./wombat -c -s sdb.txt -r original.m source.m output.m
 ```
 
-The encoder copies variant bytes, integer encoding sizes, T_OFFSET
-markers, and T_STR chain structure from the reference binary. Tokens
-not present in the reference (new code) use default variants.
+The encoder copies variant bytes, T_OFFSET markers, and T_STR chain
+structure from the reference binary. Tokens not present in the
+reference (new code) use default variants.
 
 ## Batch operations
 

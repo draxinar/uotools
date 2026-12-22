@@ -194,7 +194,8 @@ writeoffsets(Buf *out, Ref *ref)
 }
 
 /*
- * writenumber writes a number with the size of the one at the reference.
+ * writenumber writes a number, whatever the size of the one at the
+ * reference.
  */
 static void
 writenumber(Buf *out, const Token *t, Ref *ref)
@@ -203,11 +204,12 @@ writenumber(Buf *out, const Token *t, Ref *ref)
 	int type, i;
 
 	type = typeat(ref->p, ref->end);
-	if (type != T_BYTE && type != T_WORD && type != T_DWORD)
-		type = t->type;
-	writetype(out, type, ref);
+	if (type != t->type &&
+	    (type == T_BYTE || type == T_WORD || type == T_DWORD))
+		ref->p += size(type);
+	writetype(out, t->type, ref);
 	v = t->val;
-	for (i = 2; i < size(type); i++) {
+	for (i = 2; i < size(t->type); i++) {
 		bputc(out, v & 0xFF);
 		v >>= 8;
 	}

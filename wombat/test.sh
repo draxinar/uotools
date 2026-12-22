@@ -13,23 +13,30 @@ bytes() {
 	od -An -v -tx1 "$1" | tr -d ' \n'
 }
 
-# encode source: encode source text against the strings a and "b", and
-# print the bytes.
+# unhex bytes: write bytes that are given in hexadecimal.
+unhex() {
+	local i
+
+	for ((i = 0; i < ${#1}; i += 2)); do
+		printf '%b' "\\x${1:i:2}"
+	done
+}
+
+# encode source [bytes]: encode source text against the strings a and "b",
+# with the bytes as the reference, and print the result.
 encode() {
 	printf 'a\n"b"\n' >"$tmp/sdb.txt"
 	echo "$1" >"$tmp/in.m"
-	./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && bytes "$tmp/out.m"
+	unhex "${2-}" >"$tmp/ref.m"
+	./wombat -c -s "$tmp/sdb.txt" ${2+-r "$tmp/ref.m"} \
+		"$tmp/in.m" "$tmp/out.m" && bytes "$tmp/out.m"
 }
 
-# decode bytes: decode bytes, given in hexadecimal, against the strings a
-# and "b", and print the source text.
+# decode bytes: decode bytes against the strings a and "b", and print the
+# source text.
 decode() {
-	local i
-
 	printf 'a\n"b"\n' >"$tmp/sdb.txt"
-	for ((i = 0; i < ${#1}; i += 2)); do
-		printf '%b' "\\x${1:i:2}"
-	done >"$tmp/in.m"
+	unhex "$1" >"$tmp/in.m"
 	./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
 }
 
@@ -58,6 +65,14 @@ prints "$want" encode '// a comment
 inherits a; /* two
 lines */ trigger use { a = 0x01; a = 0x0203; a /* inside */ = 0x04050607;
 a = "b"; } // the end'
+
+# With -r, each token takes its value from the reference, here the last of
+# the five. An edited integer keeps its own width.
+ref=310b00001613e11501f63b
+prints "$ref" encode 'a = 0x01;' "$ref"
+prints 310b00001613605b3412f63b encode 'a = 0x1234;' "$ref"
+prints 310b00001613e11502f63b encode 'a = 2;' "$ref"
+prints 310b00001613bd1702f63b encode 'a = 2;' 310b000016133b0901000000f63b
 
 # A variable can be called default. The word is the keyword before a
 # statement, a brace or the end.
@@ -165,17 +180,24 @@ prints $'/* *\r/ */' format $'/* *\r/ */'
 
 # Every script of the demo server decodes to its reference source. From
 # that source, -r rebuilds the original bytes, and an encoder without -r
-# writes bytes that decode to the same source. The source is in the
-# formatter's layout already. In tutdragon.m, the reference shows the
-# second copy of the last string, Q6AB without its first letter, as "".
+# writes bytes that decode to the same source. So does one that gets the
+# script before as the reference. The source is in the formatter's layout
+# already. In tutdragon.m, the reference shows the second copy of the last
+# string, Q6AB without its first letter, as "".
 demo=../testdata/scripts/rundir
 src=$tmp/source
 cp -r "$demo/scripts.wombat" "$src"
 sed -i 's/attachScript(corpse, "")/attachScript(corpse, "6AB")/' \
 	"$src/tutdragon.m"
-mkdir "$tmp/encoded" "$tmp/plain"
+mkdir "$tmp/encoded" "$tmp/plain" "$tmp/other"
 cp "$demo"/scripts/*.txt "$tmp/encoded"
+cp "$demo/scripts/sdb.txt" "$tmp/other"
 cp "$demo/scripts/sdb.txt" "$tmp"
+ref=$demo/scripts/human.m
+for f in "$src"/*.m; do
+	./wombat -c -s "$tmp/other/sdb.txt" -r "$ref" "$f" "$tmp/other/${f##*/}"
+	ref=$demo/scripts/${f##*/}
+done &
 ./convert.sh -d "$demo/scripts" "$tmp/decoded" &
 ./convert.sh -c -s "$tmp/encoded/sdb.txt" -r "$demo/scripts" \
 	"$src" "$tmp/encoded" &
@@ -186,9 +208,11 @@ for f in "$src"/*.m; do
 done
 ./convert.sh -d -s "$tmp/sdb.txt" "$tmp/plain" "$tmp/again"
 wait
+./convert.sh -d "$tmp/other" "$tmp/third"
 same 'the demo scripts decoded' "$tmp/decoded" "$src"
 same 'the demo scripts encoded with -r' "$tmp/encoded" "$demo/scripts"
 same 'the demo scripts encoded and decoded' "$tmp/again" "$src"
+same 'the demo scripts with the wrong reference' "$tmp/third" "$src"
 same 'the demo scripts formatted' "$tmp/formatted" "$src"
 
 finish wombat
