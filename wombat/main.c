@@ -164,12 +164,14 @@ main(int argc, char *argv[])
 	inpath = argv[0];
 	outpath = argv[1];
 
+	memset(&db, 0, sizeof db);
 	memset(&in, 0, sizeof in);
 	memset(&ref, 0, sizeof ref);
 	memset(&out, 0, sizeof out);
 	status = 0;
-	if (loadstrings(&db, sdbpath) < 0 || readfile(inpath, &in) < 0 ||
+	if (readfile(inpath, &in) < 0 ||
 	    (refpath != NULL && readfile(refpath, &ref) < 0) ||
+	    loadstrings(&db, sdbpath, mode == 'c') < 0 ||
 	    convert(mode, inpath, &in, &ref, &db, &out) < 0 ||
 	    savestrings(&db, sdbpath) < 0 || writefile(outpath, &out) < 0)
 		status = 1;

@@ -2,10 +2,13 @@
  * util.c: messages, memory and buffers.
  */
 
+#define _POSIX_C_SOURCE 200809L
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "wombat.h"
 
@@ -22,6 +25,18 @@ warn(const char *fmt, ...)
 	vfprintf(stderr, fmt, ap);
 	va_end(ap);
 	fprintf(stderr, "\n");
+}
+
+/*
+ * isdevice reports whether path is something other than a regular file, such
+ * as /dev/null or a pipe.
+ */
+int
+isdevice(const char *path)
+{
+	struct stat st;
+
+	return stat(path, &st) == 0 && !S_ISREG(st.st_mode);
 }
 
 /*

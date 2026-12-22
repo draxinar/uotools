@@ -9,6 +9,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 /*
  * A growing buffer. Its bytes stay where they are until the next one that
@@ -22,6 +23,7 @@ struct Buf {
 };
 
 void warn(const char *fmt, ...);
+int isdevice(const char *path);
 void *erealloc(void *p, size_t n);
 void bput(Buf *b, const void *p, size_t n);
 void bputc(Buf *b, int c);
@@ -167,9 +169,11 @@ struct Strings {
 	int crlf;   /* its lines end in \r\n */
 	int noeol;  /* its last line has no end */
 	int copied; /* a line of it stands there twice in a row */
+	int error;  /* why it cannot grow, or 0 */
+	FILE *file;
 };
 
-int loadstrings(Strings *db, const char *path);
+int loadstrings(Strings *db, const char *path, int add);
 const char *getstring(const Strings *db, int index);
 int findname(const Strings *db, const char *s);
 int findstring(const Strings *db, const char *s);

@@ -162,6 +162,33 @@ is 'sdb.txt without a last line end' \
 prints '' ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 is 'an empty sdb.txt' "$(cat "$tmp/sdb.txt")" $'new\n"string"'
 
+# Several can add to one file at a time.
+seq 9000 >"$tmp/sdb.txt"
+for i in {1..20}; do
+	echo "a$i = \"b$i\";" >"$tmp/$i.m"
+	./wombat -c -s "$tmp/sdb.txt" "$tmp/$i.m" "$tmp/$i.out" &
+done
+wait
+for i in {1..20}; do
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/$i.out" "$tmp/$i.src"
+	cmp "$tmp/$i.src" "$tmp/$i.m"
+done >"$tmp/differ" 2>&1
+is 'the scripts of twenty at a time' "$(cat "$tmp/differ")" ''
+is 'the lines they add' "$(wc -l <"$tmp/sdb.txt")" 9041
+
+# A file that cannot grow serves for the names and strings it has. A pipe
+# does too.
+fixed=/proc/sys/kernel/ostype
+reason=$( (: >>"$fixed") 2>&1)
+echo Linux >"$tmp/in.m"
+prints '' ./wombat -c -s "$fixed" "$tmp/in.m" "$tmp/out.m"
+is 'the name in it' "$(bytes "$tmp/out.m")" 10350000
+prints '' ./wombat -c -s <(echo Linux) "$tmp/in.m" "$tmp/out.m"
+is 'the name from a pipe' "$(bytes "$tmp/out.m")" 10350000
+echo Unix >"$tmp/in.m"
+fails 1 "wombat: cannot write $fixed: ${reason##*: }" \
+	./wombat -c -s "$fixed" "$tmp/in.m" "$tmp/out.m"
+
 # Files that are missing, or that cannot grow.
 none='No such file or directory'
 fails 1 "wombat: cannot open $tmp/none: $none" \
@@ -179,7 +206,7 @@ fails 1 "wombat: cannot create $tmp/none/out.m.tmp: $none" \
 echo old >"$tmp/out.m"
 fails 1 "wombat: cannot write $tmp/out.m: File too large" \
 	limited 0 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
-seq 1000 1204 | head -c 1024 >"$tmp/sdb.txt"
+seq 1000 1203 >"$tmp/sdb.txt"
 cp "$tmp/sdb.txt" "$tmp/before"
 fails 1 "wombat: cannot write $tmp/sdb.txt: File too large" \
 	limited 1 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"

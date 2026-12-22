@@ -3,10 +3,14 @@
  * string in its quotes. Bytecode holds the index of the entry.
  */
 
+#define _POSIX_C_SOURCE 200809L
+
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "wombat.h"
 
@@ -26,26 +30,61 @@ append(Strings *db, const char *s)
 }
 
 /*
- * loadstrings reads the entries of path, without their line ends. It
+ * lock waits until no other wombat adds to a file, and keeps them from it
+ * until the file is closed. It returns -1 if it cannot.
+ */
+static int
+lock(FILE *f)
+{
+	struct flock l;
+
+	memset(&l, 0, sizeof l);
+	l.l_type = F_WRLCK;
+	l.l_whence = SEEK_SET;
+	return fcntl(fileno(f), F_SETLKW, &l);
+}
+
+/*
+ * openstrings opens path, and locks it if savestrings is to add to it. It
  * returns -1 if it cannot.
+ */
+static int
+openstrings(Strings *db, const char *path, int add)
+{
+	if (add && !isdevice(path)) {
+		db->file = fopen(path, "r+");
+		if (db->file == NULL) {
+			db->error = errno;
+		} else if (lock(db->file) < 0) {
+			warn("cannot lock %s: %s", path, strerror(errno));
+			return -1;
+		}
+	}
+	if (db->file == NULL)
+		db->file = fopen(path, "r");
+	if (db->file == NULL) {
+		warn("cannot open %s: %s", path, strerror(errno));
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * loadstrings reads the entries of path into db, which starts out as zeros,
+ * without their line ends. With add, new entries can go to the file, which
+ * belongs to this wombat until freestrings. It returns -1 if it cannot.
  *
  * ouo b329347d wombat.c CScriptStringDB_Load, 0x0040107D
  */
 int
-loadstrings(Strings *db, const char *path)
+loadstrings(Strings *db, const char *path, int add)
 {
-	FILE *f;
 	char line[MAXLINE];
 	size_t len;
-	int status;
 
-	memset(db, 0, sizeof *db);
-	f = fopen(path, "r");
-	if (f == NULL) {
-		warn("cannot open %s: %s", path, strerror(errno));
+	if (openstrings(db, path, add) < 0)
 		return -1;
-	}
-	while (fgets(line, sizeof line, f) != NULL) {
+	while (fgets(line, sizeof line, db->file) != NULL) {
 		len = strlen(line);
 		db->noeol = len == 0 || line[len-1] != '\n';
 		if (!db->noeol)
@@ -59,13 +98,11 @@ loadstrings(Strings *db, const char *path)
 		append(db, line);
 	}
 	db->nsaved = db->nstr;
-	status = 0;
-	if (ferror(f)) {
+	if (ferror(db->file)) {
 		warn("cannot read %s: %s", path, strerror(errno));
-		status = -1;
+		return -1;
 	}
-	fclose(f);
-	return status;
+	return 0;
 }
 
 /*
@@ -137,38 +174,67 @@ addstring(Strings *db, const char *s)
 }
 
 /*
- * savestrings appends the new entries to path, with the line ends it has.
- * It returns -1 if it cannot.
+ * appendfile adds a buffer to the end of a file, or leaves the file as it
+ * was and returns -1.
  */
-int
-savestrings(const Strings *db, const char *path)
+static int
+appendfile(int fd, const Buf *b)
 {
-	const char *eol;
-	FILE *f;
-	int i, failed;
+	off_t end;
+	size_t done;
+	ssize_t n;
+	int error;
 
-	if (db->nstr == db->nsaved)
-		return 0;
-	f = fopen(path, "ab");
-	if (f == NULL) {
-		warn("cannot open %s: %s", path, strerror(errno));
+	end = lseek(fd, 0, SEEK_END);
+	if (end < 0)
 		return -1;
-	}
-	eol = db->crlf ? "\r\n" : "\n";
-	if (db->noeol)
-		fputs(eol, f);
-	for (i = db->nsaved; i < db->nstr; i++)
-		fprintf(f, "%s%s", db->str[i], eol);
-	failed = ferror(f);
-	if (fclose(f) != 0 || failed) {
-		warn("cannot write %s: %s", path, strerror(errno));
-		return -1;
+	for (done = 0; done < b->n; done += (size_t)n) {
+		n = write(fd, b->p + done, b->n - done);
+		if (n < 0) {
+			error = errno;
+			if (ftruncate(fd, end) < 0)
+				warn("cannot take back a part of the strings");
+			errno = error;
+			return -1;
+		}
 	}
 	return 0;
 }
 
 /*
- * freestrings frees the entries.
+ * savestrings adds the new entries to path, which loadstrings has opened,
+ * with the line ends it has. It returns -1 if it cannot.
+ */
+int
+savestrings(const Strings *db, const char *path)
+{
+	const char *eol;
+	Buf b;
+	int i, status;
+
+	if (db->nstr == db->nsaved)
+		return 0;
+	if (db->error != 0) {
+		warn("cannot write %s: %s", path, strerror(db->error));
+		return -1;
+	}
+	eol = db->crlf ? "\r\n" : "\n";
+	memset(&b, 0, sizeof b);
+	if (db->noeol)
+		bputs(&b, eol);
+	for (i = db->nsaved; i < db->nstr; i++) {
+		bputs(&b, db->str[i]);
+		bputs(&b, eol);
+	}
+	status = appendfile(fileno(db->file), &b);
+	if (status < 0)
+		warn("cannot write %s: %s", path, strerror(errno));
+	free(b.p);
+	return status;
+}
+
+/*
+ * freestrings frees the entries and closes their file.
  */
 void
 freestrings(Strings *db)
@@ -178,5 +244,6 @@ freestrings(Strings *db)
 	for (i = 0; i < db->nstr; i++)
 		free(db->str[i]);
 	free(db->str);
-	memset(db, 0, sizeof *db);
+	if (db->file != NULL)
+		fclose(db->file);
 }
