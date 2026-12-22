@@ -53,6 +53,15 @@ inherits a; /* two
 lines */ trigger use { a = 0x01; a = 0x0203; a /* inside */ = 0x04050607;
 a = "b"; } // the end'
 
+# A variable can be called default. The word is the keyword before a
+# statement, a brace or the end.
+prints f1301035020032073d5d103500000c3910350200b3393207 \
+	encode 'int default; default a(default);'
+prints 10350000161f103502003207103502003d263d5d \
+	encode 'a = default /* a */; default ^ default'
+prints 3d5d9e3a3d5db77e3d5dc2123d5d3d5d \
+	encode 'default { default } default if default default'
+
 # The server reads two bytes a token, whatever they spell.
 prints '??0x5254 ??0x555F ??0x4553' decode "$(printf TR_USE | od -An -tx1 | tr -d ' ')"
 

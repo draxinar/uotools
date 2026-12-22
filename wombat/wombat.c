@@ -1441,6 +1441,20 @@ text_to_tokentype(const char *text)
 }
 
 /*
+ * is_label reports whether the word default before lex is the one of a
+ * switch. That one stands before a statement, a brace or the end of the
+ * text, and a name stands before an operator or a mark.
+ */
+static int
+is_label(Lexer lex)
+{
+	if (!lex_next(&lex))
+		return 1;
+	return isalpha((unsigned char)lex.tok[0]) ||
+	        strchr("_{}", lex.tok[0]) != NULL;
+}
+
+/*
  * wombat_encode - Tool-only. No binary equivalent.
  *
  * Encodes human-readable Wombat source back to compiled bytecode. If
@@ -1557,35 +1571,13 @@ wombat_encode(const char *inpath, const char *outpath, CScriptStringDB *db,
 			continue;
 		}
 
-		/* Punctuation / operators / keywords.
-		 * When a reference binary is available, check whether
-		 * it has T_ID at this position AND the SDB entry matches
-		 * the token text - if so, treat it as an identifier even
-		 * if it matches a keyword (e.g. "default" used as a
-		 * variable name).  The SDB check prevents misaligned
-		 * references (wrong script) from turning keywords into
-		 * identifiers. */
 		toktype = text_to_tokentype(lex.tok);
-		if (toktype >= 0) {
-			int use_id = 0;
-			if (ref && ref->p + 4 <= ref->end &&
-			        ScriptTokenizer_MatchToken(ref->p, T_ID)) {
-				uint16_t ridx;
-				const char *rs;
-				memcpy(&ridx, ref->p + 2, 2);
-				rs = CScriptStringDB_Get(db, ridx);
-				if (rs != NULL && strcmp(rs, lex.tok) == 0)
-					use_id = 1;
-			}
-			if (use_id) {
-				emit_id(fout, db, lex.tok, ref);
-			} else {
-				emit_variant(fout, toktype, ref);
-			}
-			continue;
-		}
-
-		emit_id(fout, db, lex.tok, ref);
+		if (toktype == TK_DEFAULT && !is_label(lex))
+			toktype = -1;
+		if (toktype >= 0)
+			emit_variant(fout, toktype, ref);
+		else
+			emit_id(fout, db, lex.tok, ref);
 	}
 
 	/* Copy any trailing T_OFFSET tokens from reference */
