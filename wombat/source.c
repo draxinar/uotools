@@ -267,7 +267,7 @@ readsource(const Buf *in, Script *s)
 	Lexer l;
 	Token *t;
 	Buf text;
-	int line, status;
+	int last, line, status;
 
 	if (strlen(in->p) != in->n) {
 		warn("%s: not a text file", s->file);
@@ -276,6 +276,7 @@ readsource(const Buf *in, Script *s)
 	l.file = s->file;
 	l.p = in->p;
 	l.line = 1;
+	last = -1;
 	status = 0;
 	while (status == 0) {
 		line = l.line;
@@ -292,7 +293,8 @@ readsource(const Buf *in, Script *s)
 		} else if (*l.p == '"') {
 			t->type = T_STR;
 			status = readstring(&l, &text);
-		} else if (isdigit((unsigned char)*l.p)) {
+		} else if (isdigit((unsigned char)*l.p) &&
+		    (last != TK_INHERITS || !isdecimal(l.p))) {
 			status = readnumber(&l, t);
 		} else if (isword((unsigned char)*l.p)) {
 			readword(&l, t, &text);
@@ -304,6 +306,8 @@ readsource(const Buf *in, Script *s)
 			bputc(&text, '\0');
 			t->text = text.p;
 		}
+		if (t->type != T_COMMENT)
+			last = t->type;
 	}
 	namedefaults(s);
 	return status;

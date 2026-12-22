@@ -92,11 +92,11 @@ readnumber(const char *p, int type)
 }
 
 /*
- * isname reports whether an entry reads as a name in source text. The word
- * default does in its place.
+ * isname reports whether an entry reads as a name in source text, behind a
+ * token of type prev. The word default does in its place.
  */
 static int
-isname(const char *s)
+isname(const char *s, int prev)
 {
 	size_t n;
 	int type;
@@ -104,8 +104,10 @@ isname(const char *s)
 	n = 0;
 	while (isword((unsigned char)s[n]))
 		n++;
-	if (n == 0 || s[n] != '\0' || isdigit((unsigned char)s[0]))
+	if (n == 0 || s[n] != '\0')
 		return 0;
+	if (isdigit((unsigned char)s[0]))
+		return prev == TK_INHERITS && isdecimal(s);
 	type = tokentype(s, n);
 	return type < 0 || type == TK_DEFAULT;
 }
@@ -175,7 +177,8 @@ readbytecode(const Buf *in, const Strings *db, Script *s)
 			break;
 		case T_ID:
 			name = getstring(db, get16(p + 2));
-			if (name == NULL || !isname(name)) {
+			if (name == NULL ||
+			    !isname(name, s->ntok > 1 ? t[-1].type : -1)) {
 				status = -1;
 				break;
 			}

@@ -105,6 +105,12 @@ prints 10350000161f103503003207103503003d263d5d \
 prints 3d5d9e3a3d5db77e3d5d0d7f3d5d3d5d \
 	encode 'default { default } default break default default'
 
+# Many scripts of the server have a number for a name.
+prints be31103503003207 encode 'inherits /* a */ 3740;'
+prints 'inherits 3740;' ./wombat -d -s "$tmp/sdb.txt" "$tmp/out.m"
+prints 'inherits 3740;' format 'inherits 3740;'
+prints be31bd17033207bd17053207 encode 'inherits 0x03; 5;'
+
 # The server adds the last line of sdb.txt twice, so index 2 of 2 is "b".
 # The first addition writes that line again, which keeps the index. A last
 # line without an end stays alone.
@@ -179,10 +185,11 @@ damaged 4 'sdb.txt has no such name' 3207320710350100
 damaged 4 'sdb.txt has no such string' 32073207175d0100175d0300
 damaged 6 'bad token' 1035000032070010350000
 damaged 6 'bad token' 10350000320700
-printf 'b-c\n1a\n\nif\n' >"$tmp/sdb.txt"
-for i in 0 1 2 3; do
-	unhex "10350${i}00" >"$tmp/in.m"
-	fails 1 "wombat: $tmp/in.m: byte 0: sdb.txt has no such name" \
+printf 'b-c\n1a\n\nif\n7\n' >"$tmp/sdb.txt"
+for name in 10350{0,1,2,3,4}00 be311035{00,01}00; do
+	unhex "$name" >"$tmp/in.m"
+	fails 1 "wombat: $tmp/in.m: byte $((${#name} / 2 - 4)): $(
+		)sdb.txt has no such name" \
 		./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 done
 

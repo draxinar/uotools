@@ -126,6 +126,7 @@ struct Tokeninfo {
 extern const Tokeninfo tokens[NTOKEN];
 
 int isword(int c);
+int isdecimal(const char *s);
 int tokentype(const char *s, size_t n);
 
 /*

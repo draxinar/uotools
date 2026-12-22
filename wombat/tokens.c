@@ -82,6 +82,19 @@ isword(int c)
 }
 
 /*
+ * isdecimal reports whether the word at s is a number in decimal digits. Many
+ * scripts have such a name, and it can follow inherits.
+ */
+int
+isdecimal(const char *s)
+{
+	size_t n;
+
+	n = strspn(s, "0123456789");
+	return n > 0 && !isword((unsigned char)s[n]);
+}
+
+/*
  * tokentype returns the type of the token whose text is the n bytes at s,
  * or -1.
  */
