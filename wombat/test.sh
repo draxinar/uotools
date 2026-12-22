@@ -33,6 +33,12 @@ decode() {
 	./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
 }
 
+# format source: format source text and print it.
+format() {
+	echo "$1" >"$tmp/in.m"
+	./wombat -f -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
+}
+
 # Every token of the server has five values, and the encoder takes the
 # first. Integers keep the width of their source.
 small='inherits a;
@@ -94,6 +100,14 @@ c = a // before an operator
 c = f(a // before a comma
 ,b // before a parenthesis
 );
+switch(a){
+// before a case
+case 1 // after a case
+a=2;break;
+/* before the default */ default
+a=3; /* two */ /* on a line */
+// before a brace
+}
 return(0);
 }
 // the end
@@ -122,6 +136,18 @@ trigger use {
 	c = f(a // before a comma
 	, b // before a parenthesis
 	);
+	switch(a) {
+		// before a case
+	case 0x01 // after a case
+		a = 0x02;
+		break;
+		/* before the default */
+	default
+		a = 0x03;
+		/* two */
+		/* on a line */
+		// before a brace
+	}
 	return(0x00);
 }
 // the end
@@ -132,6 +158,10 @@ prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/neat.m" "$tmp/out.m"
 same 'the layout of a formatted source' "$tmp/out.m" "$tmp/neat.m"
 is 'the bytecode of a formatted source' \
 	"$(encode "$(cat "$tmp/neat.m")")" "$(encode "$(cat "$tmp/messy.m")")"
+
+prints 'a b 0x05 c;' format 'a b 5 c;'
+prints $'/* a\nb */' format $'/* a\r\r\r\nb */\r'
+prints $'/* *\r/ */' format $'/* *\r/ */'
 
 # Every script of the demo server decodes to its reference source. From
 # that source, -r rebuilds the original bytes, and an encoder without -r

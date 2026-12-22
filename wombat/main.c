@@ -25,16 +25,56 @@ usage(FILE *out, int code)
 	exit(code);
 }
 
+/*
+ * readfile reads path into b, with a zero byte after the last. It returns
+ * -1 if it cannot.
+ */
+static int
+readfile(const char *path, Buf *b)
+{
+	char block[8192];
+	FILE *f;
+	size_t n;
+	int status;
+
+	f = fopen(path, "rb");
+	if (f == NULL)
+		return -1;
+	do {
+		n = fread(block, 1, sizeof block, f);
+		bput(b, block, n);
+	} while (n == sizeof block);
+	status = ferror(f) ? -1 : 0;
+	fclose(f);
+	bputc(b, '\0');
+	b->n--;
+	return status;
+}
+
+/*
+ * writefile writes b to path. It returns -1 if it cannot.
+ */
+static int
+writefile(const char *path, const Buf *b)
+{
+	FILE *f;
+
+	f = fopen(path, "wb");
+	if (f == NULL)
+		return -1;
+	fwrite(b->p, 1, b->n, f);
+	fclose(f);
+	return 0;
+}
+
 int
 main(int argc, char *argv[])
 {
-	int mode;
-	const char *sdbpath;
-	const char *refpath;
-	const char *inpath;
-	const char *outpath;
-	CScriptStringDB db;
-	int ret;
+	const char *sdbpath, *refpath, *inpath, *outpath;
+	Strings db;
+	Script script;
+	Buf in, ref, out;
+	int mode, status, nstr;
 
 	argv0 = argv[0];
 	argc--;
@@ -43,8 +83,6 @@ main(int argc, char *argv[])
 	mode = 0;
 	sdbpath = "sdb.txt";
 	refpath = NULL;
-	inpath = NULL;
-	outpath = NULL;
 
 	while (argc > 0 && argv[0][0] == '-') {
 		if (strncmp(argv[0], "-d", 2) == 0)
@@ -78,22 +116,42 @@ main(int argc, char *argv[])
 	inpath = argv[0];
 	outpath = argv[1];
 
-	if (CScriptStringDB_Load(&db, sdbpath) != 0) {
-		fprintf(stderr, "wombat: cannot load sdb: %s\n", sdbpath);
+	memset(&script, 0, sizeof script);
+	memset(&in, 0, sizeof in);
+	memset(&ref, 0, sizeof ref);
+	memset(&out, 0, sizeof out);
+	if (loadstrings(&db, sdbpath) < 0) {
+		warn("cannot load sdb: %s", sdbpath);
 		return 1;
 	}
-
-	if (mode == 'd')
-		ret = wombat_decode(inpath, outpath, &db);
-	else if (mode == 'f')
-		ret = wombat_format(inpath, outpath, &db);
-	else {
-		int old_count = db.count;
-		ret = wombat_encode(inpath, outpath, &db, refpath);
-		if (ret == 0 && db.count > old_count)
-			CScriptStringDB_Save(&db, sdbpath);
+	if (readfile(inpath, &in) < 0) {
+		warn("cannot open %s", inpath);
+		return 1;
 	}
+	if (refpath != NULL)
+		readfile(refpath, &ref);
 
-	CScriptStringDB_Free(&db);
-	return ret;
+	nstr = db.nstr;
+	if (mode == 'd')
+		readbytecode(&in, &db, &script);
+	else
+		readsource(&in, &script);
+	if (mode == 'c')
+		writebytecode(&script, &db, &ref, &out);
+	else
+		writesource(&script, &out);
+
+	status = 0;
+	if (writefile(outpath, &out) < 0) {
+		warn("cannot create %s", outpath);
+		status = 1;
+	} else if (db.nstr > nstr) {
+		savestrings(&db, sdbpath);
+	}
+	freestrings(&db);
+	freescript(&script);
+	free(in.p);
+	free(ref.p);
+	free(out.p);
+	return status;
 }

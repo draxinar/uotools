@@ -1,16 +1,34 @@
-#ifndef WOMBAT_H
-#define WOMBAT_H
-
 /*
- * wombat.h - public interface for the Wombat bytecode codec.
+ * wombat.h: scripts as tokens, and their strings.
+ *
+ * Some of this program comes from the demo server, UoDemo.exe, as the ouo
+ * project decompiled it. A comment line that starts with "ouo" names the
+ * commit, file and definition that the code was checked against, and the
+ * address in UoDemo.exe. scripts/sync.sh lists what ouo has changed since.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 
 /*
- * Bytecode token types, with the server's numbers. Its table also has a row
- * for the name of each trigger, 0x42 to 0x88, but bytecode holds those
- * names as T_ID.
+ * A growing buffer. Its bytes stay where they are until the next one that
+ * is put in it.
+ */
+typedef struct Buf Buf;
+struct Buf {
+	char *p;
+	size_t n;
+	size_t cap;
+};
+
+void warn(const char *fmt, ...);
+void *erealloc(void *p, size_t n);
+void bput(Buf *b, const void *p, size_t n);
+void bputc(Buf *b, int c);
+void bputs(Buf *b, const char *s);
+
+/*
+ * Token types. Those of bytecode have the server's numbers.
  */
 enum {
 	/* Punctuation / symbols */
@@ -80,14 +98,52 @@ enum {
 	TK_FORWARD = 0x38,
 
 	/* Data tokens */
-	T_STR = 0x3A,   /* string literal: 2-byte sdb index follows */
+	T_STR = 0x3A,   /* string, the index of its entry follows */
 	T_BYTE = 0x3C,  /* 3 bytes inline data follows */
 	T_WORD = 0x3D,  /* 4 bytes inline data follows */
 	T_DWORD = 0x3E, /* 6 bytes inline data follows */
 	T_ID = 0x41,    /* identifier: 2-byte sdb index follows */
 
-	TOKEN_TYPE_COUNT = 0x8A, /* g_MaxTokenType + 1 */
+	/* Source text alone has these */
+	T_COMMENT = 0x42,
+
+	NTOKEN
 };
+
+/*
+ * What stands for a type of token in source text, and the five values that
+ * stand for it in bytecode, any of which the server takes.
+ */
+typedef struct Tokeninfo Tokeninfo;
+struct Tokeninfo {
+	const char *text;
+	uint16_t value[5];
+};
+
+extern const Tokeninfo tokens[NTOKEN];
+
+int tokentype(const char *s, size_t n);
+
+/*
+ * A token of a script.
+ */
+typedef struct Token Token;
+struct Token {
+	int type;
+	uint32_t val; /* of T_BYTE, T_WORD and T_DWORD */
+	char *text;   /* of T_ID, T_STR without its quotes, and T_COMMENT */
+	int nl;       /* the source has a line end before the token */
+};
+
+typedef struct Script Script;
+struct Script {
+	Token *tok;
+	int ntok;
+	int captok;
+};
+
+Token *addtoken(Script *s, int type);
+void freescript(Script *s);
 
 /*
  * The string database, sdb.txt.
@@ -96,55 +152,26 @@ enum {
 	MAXLINE = 1024, /* the server's buffer for a line */
 };
 
-typedef struct CScriptStringDB CScriptStringDB;
-struct CScriptStringDB {
-	char **strings;
-	int count;
-	int capacity;
+typedef struct Strings Strings;
+struct Strings {
+	char **str;
+	int nstr;
+	int capstr;
 	int crlf; /* the lines end in \r\n */
 };
 
-int CScriptStringDB_Load(CScriptStringDB *db, const char *path);
-const char *CScriptStringDB_Get(const CScriptStringDB *db, int index);
-int CScriptStringDB_Find(const CScriptStringDB *db, const char *s);
-int CScriptStringDB_FindString(const CScriptStringDB *db, const char *s);
-int CScriptStringDB_Add(CScriptStringDB *db, const char *s);
-int CScriptStringDB_Save(const CScriptStringDB *db, const char *path);
-void CScriptStringDB_Free(CScriptStringDB *db);
+int loadstrings(Strings *db, const char *path);
+const char *getstring(const Strings *db, int index);
+int findname(const Strings *db, const char *s);
+int findstring(const Strings *db, const char *s);
+int addstring(Strings *db, const char *s);
+int savestrings(const Strings *db, const char *path);
+void freestrings(Strings *db);
 
 /*
- * Decode compiled .m bytecode to human-readable Wombat source text.
- * Tool-only - no binary equivalent.
- *
- * The binary's ScriptTokenizer_ReadToken (0x004283E4) produces token
- * buffers for the parser; this function additionally formats the stream
- * as readable source. The match loop mirrors ScriptTokenizer_ReadToken;
- * stream matching uses ScriptTokenizer_MatchToken verbatim.
- *
- * Returns 0 on success, non-zero on error.
+ * The two forms of a script.
  */
-int wombat_decode(const char *inpath, const char *outpath, CScriptStringDB *db);
-
-/*
- * Format Wombat source text into the decoder's canonical layout while
- * preserving comments. Tool-only - no binary equivalent.
- *
- * Source-to-source: no bytecode is produced and the SDB is not modified.
- * The non-comment output matches wombat_decode, so the formatter is
- * idempotent. Returns 0 on success, non-zero on error.
- */
-int wombat_format(const char *inpath, const char *outpath, CScriptStringDB *db);
-
-/*
- * Encode Wombat source text to compiled .m bytecode.
- * Tool-only - no binary equivalent.
- *
- * If refpath is non-NULL, variant encodings and token structure are
- * copied from the reference binary to produce a byte-identical output.
- *
- * Returns 0 on success, non-zero on error.
- */
-int wombat_encode(const char *inpath, const char *outpath, CScriptStringDB *db,
-        const char *refpath);
-
-#endif /* WOMBAT_H */
+void readbytecode(const Buf *in, const Strings *db, Script *s);
+void writebytecode(const Script *s, Strings *db, const Buf *ref, Buf *out);
+void readsource(const Buf *in, Script *s);
+void writesource(const Script *s, Buf *out);
