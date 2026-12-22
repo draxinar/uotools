@@ -2,22 +2,32 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-test:
+  test:
     runs-on: ubuntu-latest
-    container: fedora:latest
+    container: fedora:45
     steps:
-      - name: Install toolchain
-        run: dnf install -y git gcc make diffutils grep findutils perl-Digest-SHA
+      - name: Install the tools
+        run: >
+          dnf install -y clang clang-tools-extra compiler-rt diffutils
+          findutils gcc git git-lfs libasan libubsan make ShellCheck
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - name: Build
-        run: make
+      - uses: actions/cache@v6
+        with:
+          path: testdata
+          key: testdata-${{ hashFiles('scripts/testdata.sh') }}
+          restore-keys: testdata-
 
-      - name: Test
-        run: make test
+      - run: make
+      - run: make tidy
+      - run: make test
+      - run: make test-asan
+      - run: make test-msan
