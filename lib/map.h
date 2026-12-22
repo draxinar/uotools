@@ -12,4 +12,17 @@ enum { MAPWIDTH = 6144, MAPHEIGHT = 4096 };
  */
 enum { MAPBLOCKS = MAPWIDTH / 8 * (MAPHEIGHT / 8) };
 
+/*
+ * A part of the map, in tiles.
+ */
+typedef struct Area Area;
+struct Area {
+	int x;
+	int y;
+	int width;
+	int height;
+};
+
 int blockat(int x, int y);
+int inarea(const Area *a, int x, int y);
+int parsearea(Area *a, const char *s);

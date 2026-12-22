@@ -60,6 +60,14 @@ struct Save {
  */
 enum { MAXBLOCK = 1 << 20 };
 
+/*
+ * The bit that is set in the numbers of items and eggs, and clear in those of
+ * people and animals. The server has one count for all of them, from 1 on, see
+ *
+ *	ouo c4de5ec7 world.c AllocNextSerial, 0x00485248
+ */
+enum { ITEM = 0x40000000 };
+
 Save *newsave(int nblock);
 void freesave(Save *s);
 void freeobject(Object *o);

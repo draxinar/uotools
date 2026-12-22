@@ -3,6 +3,7 @@
 *.o
 /testdata
 /dynconv/dynconv
+/dynutil/dynmerge
 /dynutil/dynremap
 /dynutil/dynstrip
 /uopatch/mkrtp

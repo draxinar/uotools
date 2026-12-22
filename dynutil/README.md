@@ -4,6 +4,40 @@ These tools change a saved world as text, which [dynconv](../dynconv/) makes
 and turns back into a save. They write to standard output, and read standard
 input where `in.txt` can be left out.
 
+## dynmerge
+
+dynmerge joins worlds, such as one with the players and one with everything
+else.
+
+```
+dynmerge [-e x,y,WxH] in.txt ...
+```
+
+The first file counts most: an item of a later file is left out if an earlier
+one has the same type at the same place, or a visible item with a script there
+other than a corpse, such as a switch in another position. An item of type 1,
+which clients do not draw, is left out only if the earlier one of that type has
+all its scripts. A person or an animal is left out if an earlier file has the
+same one there. What is in them is left out as well.
+
+Each object needs a number of its own, so all that stays is numbered anew, from
+1 on. A reference to something that is left out becomes one to what is there
+instead, or else to nothing.
+
+`-e` leaves an area to the first file: `-e 3328,2304,512x768` keeps the island
+of Ocllo, which starts at 3328,2304 and is 512 x 768 tiles large, as that file
+has it. Players of the other files stay even there.
+
+With a single file, dynmerge only numbers it anew. The server gives each new
+object the next number, and it has 1,073,741,823. This gives it back all that are
+free:
+
+```
+$ dynconv -d dynidx0.mul dynamic0.mul world.txt
+$ dynmerge world.txt >new.txt
+$ dynconv -e new.txt dynidx0.mul dynamic0.mul
+```
+
 ## dynremap
 
 dynremap gives the world of the demo a place on the map of all Britannia.

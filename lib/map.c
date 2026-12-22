@@ -2,6 +2,10 @@
  * map.c: find places on the map.
  */
 
+#include <ctype.h>
+#include <limits.h>
+#include <stdlib.h>
+
 #include "map.h"
 
 /*
@@ -14,4 +18,41 @@ int
 blockat(int x, int y)
 {
 	return x / 8 * (MAPHEIGHT / 8) + y / 8;
+}
+
+/*
+ * inarea reports whether a tile is in an area.
+ */
+int
+inarea(const Area *a, int x, int y)
+{
+	return x >= a->x && x - a->x < a->width &&
+	    y >= a->y && y - a->y < a->height;
+}
+
+/*
+ * parsearea reads an area such as 3328,2304,512x768, which starts at x 3328 and
+ * y 2304. It returns -1 if the string is something else.
+ */
+int
+parsearea(Area *a, const char *s)
+{
+	static const char after[] = ",,x";
+	char *end;
+	int i, *v[4];
+	long long n;
+
+	v[0] = &a->x;
+	v[1] = &a->y;
+	v[2] = &a->width;
+	v[3] = &a->height;
+	for (i = 0; i < 4; i++) {
+		n = strtoll(s, &end, 10);
+		if (!isdigit((unsigned char)*s) || *end != after[i] ||
+		    n > INT_MAX)
+			return -1;
+		*v[i] = (int)n;
+		s = end + 1;
+	}
+	return 0;
 }

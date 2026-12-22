@@ -66,6 +66,7 @@ An object is a line with its kind, and a line for each property:
 
 The server drops a wrong object without a word, such as one whose number is 0 or
 taken, whose container comes later or in another block, or that is off the map.
+[dynmerge](../dynutil/) gives each object a number of its own.
 
 A string can have several lines, as the pages of books in older saves do. The
 next ones start with a tab, also if they are empty, so keep the space at the

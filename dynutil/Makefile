@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = dynremap dynstrip
+BIN = dynmerge dynremap dynstrip
 LIB = ../lib/libuo.a
 TESTS = $(BIN:=-test.sh)
 
