@@ -7,7 +7,7 @@
  * Some of this code comes from the demo server, UoDemo.exe, as the ouo
  * project decompiled it. A comment line that starts with "ouo" names the
  * commit, file and definition that the code was checked against, and the
- * address in UoDemo.exe.
+ * address in UoDemo.exe. scripts/sync.sh lists what ouo has changed since.
  *
  * Token types:
  *   Most types:      2-byte token, one of 5 possible values
