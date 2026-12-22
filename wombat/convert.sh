@@ -10,7 +10,7 @@
 # Usage:
 #   ./convert.sh -d [-s sdb.txt] srcdir dstdir
 #   ./convert.sh -c [-s sdb.txt] -r refdir srcdir dstdir
-#   ./convert.sh -f [-s sdb.txt] srcdir dstdir
+#   ./convert.sh -f srcdir dstdir
 
 set -e
 
@@ -25,7 +25,7 @@ usage() {
 	{
 		echo "usage: $0 -d [-s sdb.txt] srcdir dstdir"
 		echo "       $0 -c [-s sdb.txt] -r refdir srcdir dstdir"
-		echo "       $0 -f [-s sdb.txt] srcdir dstdir"
+		echo "       $0 -f srcdir dstdir"
 		echo
 		echo "  -d        decode every srcdir/*.m to dstdir/*.m"
 		echo "  -c        encode every srcdir/*.m to dstdir/*.m"
@@ -76,9 +76,9 @@ if [ "$MODE" = "-c" ]; then
 	fi
 fi
 
-# Default SDB path
-if [ -z "$SDB" ]; then
-	if { [ "$MODE" = "-d" ] || [ "$MODE" = "-f" ]; } && [ -f "$SRCDIR/sdb.txt" ]; then
+# Default SDB path. Formatting takes none.
+if [ -z "$SDB" ] && [ "$MODE" != "-f" ]; then
+	if [ "$MODE" = "-d" ] && [ -f "$SRCDIR/sdb.txt" ]; then
 		SDB="$SRCDIR/sdb.txt"
 	elif [ "$MODE" = "-c" ] && [ -f "$REFDIR/sdb.txt" ]; then
 		SDB="$REFDIR/sdb.txt"
@@ -110,7 +110,7 @@ for f in "$SRCDIR"/*.m; do
 			echo "convert.sh: $base: failed" >&2
 			fail=$((fail + 1))
 		fi
-	elif ! "$WOMBAT" "$MODE" -s "$SDB" "$f" "$DSTDIR/$base"; then
+	elif ! "$WOMBAT" "$MODE" ${SDB:+-s "$SDB"} "$f" "$DSTDIR/$base"; then
 		echo "convert.sh: $base: failed" >&2
 		fail=$((fail + 1))
 	fi

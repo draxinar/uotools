@@ -171,7 +171,7 @@ main(int argc, char *argv[])
 	status = 0;
 	if (readfile(inpath, &in) < 0 ||
 	    (refpath != NULL && readfile(refpath, &ref) < 0) ||
-	    loadstrings(&db, sdbpath, mode == 'c') < 0 ||
+	    (mode != 'f' && loadstrings(&db, sdbpath, mode == 'c') < 0) ||
 	    convert(mode, inpath, &in, &ref, &db, &out) < 0 ||
 	    savestrings(&db, sdbpath) < 0 || writefile(outpath, &out) < 0)
 		status = 1;

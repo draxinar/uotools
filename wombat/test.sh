@@ -43,7 +43,7 @@ decode() {
 # format source: format source text and print it.
 format() {
 	echo "$1" >"$tmp/in.m"
-	./wombat -f -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
+	./wombat -f "$tmp/in.m" "$tmp/out.m" && cat "$tmp/out.m"
 }
 
 # Every token of the server has five values, and the encoder takes the
@@ -283,12 +283,12 @@ trigger use {
 }
 // the end
 END
-prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/messy.m" "$tmp/out.m"
+prints '' ./wombat -f "$tmp/messy.m" "$tmp/out.m"
 same 'the layout of a messy source' "$tmp/out.m" "$tmp/neat.m"
-prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/neat.m" "$tmp/out.m"
+prints '' ./wombat -f "$tmp/neat.m" "$tmp/out.m"
 same 'the layout of a formatted source' "$tmp/out.m" "$tmp/neat.m"
 cp "$tmp/messy.m" "$tmp/out.m"
-prints '' ./wombat -f -s "$tmp/sdb.txt" "$tmp/out.m" "$tmp/out.m"
+prints '' ./wombat -f "$tmp/out.m" "$tmp/out.m"
 same 'a source formatted in place' "$tmp/out.m" "$tmp/neat.m"
 is 'the bytecode of a formatted source' \
 	"$(encode "$(cat "$tmp/neat.m")")" "$(encode "$(cat "$tmp/messy.m")")"
@@ -319,7 +319,7 @@ is 'the output after mistakes' "$([ ! -e "$tmp/out.m" ] || echo exists)" ''
 prints 8f18ffffffff3207175d01003207 encode '4294967295; "b";'
 unhex 10350000 >"$tmp/in.m"
 fails 1 "wombat: $tmp/in.m: not a text file" \
-	./wombat -f -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
+	./wombat -f "$tmp/in.m" "$tmp/out.m"
 
 # Every script of the demo server decodes to its reference source. From
 # that source, -r rebuilds the original bytes, and an encoder without -r
@@ -344,8 +344,7 @@ done &
 ./convert.sh -d "$demo/scripts" "$tmp/decoded" &
 ./convert.sh -c -s "$tmp/encoded/sdb.txt" -r "$demo/scripts" \
 	"$src" "$tmp/encoded" &
-./convert.sh -f -s "$demo/scripts/sdb.txt" \
-	"$src" "$tmp/formatted" &
+./convert.sh -f "$src" "$tmp/formatted" &
 for f in "$src"/*.m; do
 	./wombat -c -s "$tmp/sdb.txt" "$f" "$tmp/plain/${f##*/}"
 done
