@@ -310,6 +310,113 @@ readsource(const Buf *in, Script *s)
 }
 
 /*
+ * nexttoken returns the index of the token after i that is not a comment, or
+ * ntok if there is none.
+ */
+static int
+nexttoken(const Script *s, int i)
+{
+	do
+		i++;
+	while (i < s->ntok && s->tok[i].type == T_COMMENT);
+	return i;
+}
+
+/*
+ * typeafter returns the type of the token after i that is not a comment, or -1
+ * if there is none.
+ */
+static int
+typeafter(const Script *s, int i)
+{
+	i = nexttoken(s, i);
+	return i < s->ntok ? s->tok[i].type : -1;
+}
+
+/*
+ * partner returns the bracket that pairs up with another, or -1.
+ */
+static int
+partner(int type)
+{
+	switch (type) {
+	case SM_LPAREN:
+		return SM_RPAREN;
+	case SM_RPAREN:
+		return SM_LPAREN;
+	case SM_LBRACE:
+		return SM_RBRACE;
+	case SM_RBRACE:
+		return SM_LBRACE;
+	case SM_LBRACKET:
+		return SM_RBRACKET;
+	case SM_RBRACKET:
+		return SM_LBRACKET;
+	default:
+		return -1;
+	}
+}
+
+/*
+ * lonebracket returns a bracket without a partner, or NULL. It keeps the
+ * brackets that are still open in open, which has room for every token. A )
+ * too many before a semicolon passes: the server skips it, and 13 scripts of
+ * the demo have one.
+ */
+static const Token *
+lonebracket(const Script *s, const Token **open)
+{
+	const Token *t;
+	int i, j, n;
+
+	n = 0;
+	for (i = 0; i < s->ntok; i++) {
+		t = &s->tok[i];
+		switch (t->type) {
+		case SM_LPAREN:
+		case SM_LBRACE:
+		case SM_LBRACKET:
+			open[n++] = t;
+			break;
+		case SM_RPAREN:
+		case SM_RBRACE:
+		case SM_RBRACKET:
+			if (n > 0 && open[n-1]->type == partner(t->type)) {
+				n--;
+				break;
+			}
+			for (j = n - 1; j > 0; j--) {
+				if (open[j-1]->type == partner(t->type))
+					return open[n-1];
+			}
+			if (t->type == SM_RPAREN && typeafter(s, i) == SM_SEMI)
+				break;
+			return t;
+		}
+	}
+	return n > 0 ? open[n-1] : NULL;
+}
+
+/*
+ * checkbrackets returns -1 if a bracket has no partner. The server hangs on
+ * one that stays open, and drops the rest of a function after a } too many.
+ */
+int
+checkbrackets(const Script *s)
+{
+	const Token *lone, **open;
+
+	open = erealloc(NULL, (s->ntok + 1) * sizeof open[0]);
+	lone = lonebracket(s, open);
+	free(open);
+	if (lone == NULL)
+		return 0;
+	warn("%s:%d: %s has no %s", s->file, lone->line,
+	    tokens[lone->type].text, tokens[partner(lone->type)].text);
+	return -1;
+}
+
+/*
  * isspaced reports whether a blank goes between two tokens on a line.
  */
 static int
@@ -507,22 +614,19 @@ void
 writesource(const Script *s, Buf *out)
 {
 	Layout l;
-	int i, j;
+	int i, next;
 
 	memset(&l, 0, sizeof l);
 	l.out = out;
 	l.prev = -1;
 	l.start = 1;
 	for (i = 0; i < s->ntok; i++) {
-		for (j = i + 1; j < s->ntok && s->tok[j].type == T_COMMENT; j++)
-			;
+		next = typeafter(s, i);
 		if (s->tok[i].type == T_COMMENT)
-			writecomment(&l, &s->tok[i],
-			    j < s->ntok ? s->tok[j].type : -1,
+			writecomment(&l, &s->tok[i], next,
 			    i + 1 == s->ntok || s->tok[i+1].nl);
 		else
-			writetoken(&l, &s->tok[i],
-			    j < s->ntok ? s->tok[j].type : -1);
+			writetoken(&l, &s->tok[i], next);
 	}
 	if (!l.start)
 		bputc(out, '\n');

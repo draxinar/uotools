@@ -188,4 +188,5 @@ void freestrings(Strings *db);
 int readbytecode(const Buf *in, const Strings *db, Script *s);
 int writebytecode(const Script *s, Strings *db, const Buf *ref, Buf *out);
 int readsource(const Buf *in, Script *s);
+int checkbrackets(const Script *s);
 void writesource(const Script *s, Buf *out);

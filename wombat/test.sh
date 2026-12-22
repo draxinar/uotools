@@ -125,23 +125,32 @@ prints 175d01001d0a01003207 encode '"bb";' 175d01001d0a01003207
 prints 175d0300f63b encode '"new";' 175d01001d0a0100f63b
 prints 175d03003207 encode '"bb";'
 
-# Every pair of tokens stays apart in source text. T_OFFSET has no text and
-# comes back from the reference. The word default is left out, as it is a
-# name before some of the others.
+# Every pair of tokens stays apart in source text, where brackets have their
+# partners. T_OFFSET has no text and comes back from the reference. The word
+# default is left out, as it is a name before some of the others.
 codes=$(sed -n 's/^\t\[\(.*\)\] = .* { 0x\(..\)\(..\),.*/\1 \3\2/p' tokens.c |
 	awk '
-	$1 == "TK_DEFAULT" { next }
+	$1 == "TK_DEFAULT" || $1 ~ /^SM_[LR]/ { next }
 	$1 == "T_ID" { $2 = $2 "0000" }
 	$1 == "T_STR" { $2 = $2 "0100" }
 	$1 == "T_BYTE" { $2 = $2 "01" }
 	$1 == "T_WORD" { $2 = $2 "2301" }
 	$1 == "T_DWORD" { $2 = $2 "67452301" }
 	{ print tolower($2) }')
-is 'the number of token types' "$(wc -l <<<"$codes")" 58
+is 'the number of token types' "$(wc -l <<<"$codes")" 52
+brackets='0c39,b339 9e3a,b77e 9d40,0209'
 pairs=
 for i in $codes; do
 	for j in $codes; do
 		pairs+=$i$j
+	done
+	for j in $brackets; do
+		pairs+=$i${j%,*}$i${j#*,}$i
+	done
+done
+for i in $brackets; do
+	for j in $brackets; do
+		pairs+=${i%,*}${j/,/}${i#*,}${j/,/}
 	done
 done
 unhex "$pairs" >"$tmp/in.m"
@@ -389,6 +398,8 @@ prints 'a b 0x05 c;' format 'a b 5 c;'
 prints $'a++;\na = b + ++ c;' format 'a++; a = b + ++c;'
 prints $'/* a\nb */' format $'/* a\r\r\r\nb */\r'
 prints $'/* *\r/ */' format $'/* *\r/ */'
+prints $'// a\n// b' format $'// a \n// b\r'
+prints 'a((b];' format 'a ( ( b ] ;'
 
 # A mistake in the source writes nothing.
 # mistake message source: check what wombat says about a source.
@@ -406,7 +417,23 @@ mistake '1: bad number 0x' 'new = 0x;'
 mistake '1: bad number 12g' 'new = 12g;'
 mistake '1: bad number 0x100000000' 'new = 0x100000000;'
 mistake '1: bad number 99999999999999999999' 'new = 99999999999999999999;'
+
+# lone message source: check what -c says about a bracket without a partner.
+lone() {
+	fails 1 "wombat: $tmp/in.m:$1" encode "$2"
+}
+lone '1: { has no }' $'a {\n\tb(c);\n'
+lone '2: ( has no )' $'a {\n\tb(c;\n}'
+lone '2: [ has no ]' $'a {\n\tb(c[0);\n}'
+lone '2: ) has no (' $'a {\n\tif (b)) {\n\t}\n}'
+lone '2: ] has no [' $'a {\n\tb(c]);\n}'
+lone '3: } has no {' $'a {\n}\n}'
+lone '1: ( has no )' 'a = ("(" /* ) */'
+lone '1: ) has no (' 'a = b)'
+lone '1: ) has no (' 'a = b) // c;'
 is 'sdb.txt after mistakes' "$(cat "$tmp/sdb.txt")" $'a\n"b"'
+prints 10350000161f10350300b3393207 encode 'a = b);'
+prints 10350000161f10350300b3393207 encode $'a = b) /* c */ // d\n;'
 cp "$tmp/neat.m" "$tmp/old.m"
 echo '"' >"$tmp/in.m"
 fails 1 "wombat: $tmp/in.m:1: string has no end" \

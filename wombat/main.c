@@ -122,6 +122,8 @@ convert(int mode, const char *file, const Buf *in, const Buf *ref,
 	else
 		status = readsource(in, &s);
 	if (status == 0 && mode == 'c')
+		status = checkbrackets(&s);
+	if (status == 0 && mode == 'c')
 		status = writebytecode(&s, db, ref, out);
 	else if (status == 0)
 		writesource(&s, out);
