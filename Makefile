@@ -23,6 +23,12 @@ test-msan: clean
 	trap '$(MAKE) clean' EXIT; trap 'exit 1' HUP INT TERM; \
 	$(MAKE) test CC=clang CFLAGS='$(SANFLAGS) $(MSAN)' LDFLAGS='$(MSAN)'
 
+# Fuzz the readers of every directory in FUZZDIRS.
+fuzz:
+	@for d in $(FUZZDIRS); do $(MAKE) --no-print-directory -C $$d fuzz || exit; done
+
+FUZZDIRS = wombat
+
 SANFLAGS = -std=c99 -O1 -g -fno-omit-frame-pointer
 ASAN = -fsanitize=address,undefined
 MSAN = -fsanitize=memory
@@ -32,4 +38,4 @@ tidy:
 	clang-tidy --quiet $(wildcard */*.c) -- -std=c99
 	shellcheck $(wildcard */*.sh)
 
-.PHONY: all clean test test-asan test-msan tidy
+.PHONY: all clean test test-asan test-msan fuzz tidy

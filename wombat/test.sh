@@ -95,6 +95,9 @@ prints "$ref" encode 'a = 0x01;' "$ref"
 prints 310b00001613605b3412f63b encode 'a = 0x1234;' "$ref"
 prints 310b00001613e11502f63b encode 'a = 2;' "$ref"
 prints 310b00001613bd1702f63b encode 'a = 2;' 310b000016133b0901000000f63b
+prints 310b00001613e11502f63be3061e0c encode 'a = 2;' "${ref}e3061e0c"
+prints 10350000161f605b05003207 encode 'a = 0x0005;'
+prints 10350000161f8f18050000003207 encode 'a = 0x00000005;'
 
 # A variable can be called default. The word is the keyword before a
 # statement, a brace or the end.
@@ -178,6 +181,7 @@ damaged() {
 	fails 1 "wombat: $tmp/in.m: byte $1: $2" decode "$3"
 }
 damaged 0 'bad token' "$(printf TR_USE | od -An -tx1 | tr -d ' ')"
+damaged 2 'bad token' 32070000
 damaged 6 'bad token' 10350000161fbd17
 damaged 4 'bad token' 1035000016
 damaged 4 'sdb.txt has no such name' 3207320710350300
@@ -185,6 +189,10 @@ damaged 4 'sdb.txt has no such name' 3207320710350100
 damaged 4 'sdb.txt has no such string' 32073207175d0100175d0300
 damaged 6 'bad token' 1035000032070010350000
 damaged 6 'bad token' 10350000320700
+: >"$tmp/sdb.txt"
+unhex 10350000 >"$tmp/in.m"
+fails 1 "wombat: $tmp/in.m: byte 0: sdb.txt has no such name" \
+	./wombat -d -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 printf 'b-c\n1a\n\nif\n7\n' >"$tmp/sdb.txt"
 for name in 10350{0,1,2,3,4}00 be311035{00,01}00; do
 	unhex "$name" >"$tmp/in.m"
@@ -286,7 +294,8 @@ cp "$tmp/sdb.txt" "$tmp/before"
 fails 1 "wombat: cannot write $tmp/sdb.txt: File too large" \
 	limited 1 ./wombat -c -s "$tmp/sdb.txt" "$tmp/in.m" "$tmp/out.m"
 same 'sdb.txt after a failed write' "$tmp/sdb.txt" "$tmp/before"
-is 'the output after failed writes' "$(cat "$tmp"/out.m*)" old
+is 'the output after failed writes' "$(cat "$tmp"/out.m)" old
+is 'what failed writes leave' "$(compgen -G "$tmp/*.tmp")" ''
 
 # What goes to a closed standard output or error stays out of sdb.txt.
 quiet() { "$@" >&-; }

@@ -1,3 +1,10 @@
 *.o
 /testdata
 /wombat/wombat
+*-fuzz
+*-fuzz.log
+crash-*
+leak-*
+oom-*
+slow-unit-*
+timeout-*

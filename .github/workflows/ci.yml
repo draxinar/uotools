@@ -31,3 +31,4 @@ jobs:
       - run: make test
       - run: make test-asan
       - run: make test-msan
+      - run: make fuzz
