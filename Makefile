@@ -1,4 +1,4 @@
-SUBDIRS = uopatch wombat
+SUBDIRS = scripts uopatch wombat
 
 # Build every tool.
 all:
