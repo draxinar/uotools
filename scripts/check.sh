@@ -81,6 +81,16 @@ full() {
 	"$@" >/dev/full
 }
 
+# le32 number ...: write numbers of four bytes, the low one first.
+le32() {
+	local n x
+
+	for n; do
+		printf -v x %08x $((n & 0xFFFFFFFF))
+		printf %b "\x${x:6:2}\x${x:4:2}\x${x:2:2}\x${x:0:2}"
+	done
+}
+
 # finish suite: print the result.
 finish() {
 	if [ "$failed" -gt 0 ]; then

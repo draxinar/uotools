@@ -1,4 +1,4 @@
-SUBDIRS = scripts uopatch wombat
+SUBDIRS = lib dynconv scripts uopatch wombat
 
 # Build every tool.
 all:
@@ -27,7 +27,7 @@ test-msan: clean
 fuzz:
 	@for d in $(FUZZDIRS); do $(MAKE) --no-print-directory -C $$d fuzz || exit; done
 
-FUZZDIRS = uopatch wombat
+FUZZDIRS = lib uopatch wombat
 
 SANFLAGS = -std=c99 -O1 -g -fno-omit-frame-pointer
 ASAN = -fsanitize=address,undefined

@@ -131,6 +131,19 @@ for set; do
 			77ca798a101a0eaa00ffe6703cae0a32a35907d3 \
 			/rundir/scripts/ /rundir/scripts.wombat/
 		;;
+	# the world of the 1998 demo server
+	demo)
+		github demo draxinar/uodemo \
+			77ca798a101a0eaa00ffe6703cae0a32a35907d3 \
+			/rundir/uogolddemo/dynidx0.mul \
+			/rundir/uogolddemo/dynamic0.mul
+		;;
+	# the world of a server with all of Britannia
+	world)
+		github world draxinar/rundir \
+			556084d46c8d1f9e06f44679af0526c06adba915 \
+			/uogolddemo/dynidx0.mul /uogolddemo/dynamic0.mul
+		;;
 	# Origin's patches from client 1.25.35 up to 4.0.11f, 0.2 GB
 	patches)
 		github patches Delphi79/Ultima-Online-OSI-Patch-Library \
