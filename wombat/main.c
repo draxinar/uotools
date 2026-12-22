@@ -144,6 +144,18 @@ openstd(void)
 	close(fd);
 }
 
+/*
+ * differ checks that two paths are those of different files.
+ */
+static void
+differ(const char *a, const char *b)
+{
+	if (issame(a, b)) {
+		warn("%s and %s are the same file", a, b);
+		exit(1);
+	}
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -181,6 +193,10 @@ main(int argc, char *argv[])
 	if (mode == 0 || (refname != NULL && mode != 'c') ||
 	    argc < 1 || argc > 2)
 		usage();
+	if (mode != 'f' && argc == 2) {
+		differ(argv[0], argv[1]);
+		differ(sdb, argv[1]);
+	}
 
 	memset(&db, 0, sizeof db);
 	memset(&in, 0, sizeof in);

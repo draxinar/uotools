@@ -40,6 +40,18 @@ isdevice(const char *path)
 }
 
 /*
+ * issame reports whether two paths are those of one regular file.
+ */
+int
+issame(const char *a, const char *b)
+{
+	struct stat sa, sb;
+
+	return stat(a, &sa) == 0 && stat(b, &sb) == 0 && S_ISREG(sa.st_mode) &&
+	    sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+}
+
+/*
  * erealloc changes the size of the memory at p, and exits if it cannot.
  */
 void *

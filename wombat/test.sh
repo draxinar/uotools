@@ -374,6 +374,14 @@ same 'the layout of a formatted source' "$tmp/out.m" "$tmp/neat.m"
 cp "$tmp/messy.m" "$tmp/out.m"
 prints '' ./wombat -f "$tmp/out.m" "$tmp/out.m"
 same 'a source formatted in place' "$tmp/out.m" "$tmp/neat.m"
+ln -s neat.m "$tmp/link.m"
+for mode in -c -d; do
+	fails 1 "wombat: $tmp/neat.m and $tmp/link.m are the same file" \
+		./wombat $mode -s "$tmp/sdb.txt" "$tmp/neat.m" "$tmp/link.m"
+	fails 1 "wombat: $tmp/sdb.txt and $tmp/sdb.txt are the same file" \
+		./wombat $mode -s "$tmp/sdb.txt" "$tmp/neat.m" "$tmp/sdb.txt"
+done
+same 'the source after that' "$tmp/neat.m" "$tmp/out.m"
 is 'the bytecode of a formatted source' \
 	"$(encode "$(cat "$tmp/neat.m")")" "$(encode "$(cat "$tmp/messy.m")")"
 

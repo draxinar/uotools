@@ -24,6 +24,7 @@ struct Buf {
 
 void warn(const char *fmt, ...);
 int isdevice(const char *path);
+int issame(const char *a, const char *b);
 void *erealloc(void *p, size_t n);
 void bput(Buf *b, const void *p, size_t n);
 void bputc(Buf *b, int c);
