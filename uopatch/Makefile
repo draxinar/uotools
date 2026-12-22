@@ -3,14 +3,14 @@ AR ?= ar
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = uochain uopatch uortp
+BIN = uochain uopatch uopatchsrv uortp
 LIB = librtp.a
 TESTBIN = mkrtp serve
-TESTS = uochain-test.sh uopatch-test.sh uortp-test.sh
+TESTS = uochain-test.sh uopatch-test.sh uopatchsrv-test.sh uortp-test.sh
 
 LIBSRC = apply.c catalog.c diff.c huff.c rtp.c verinfo.c
 SRC = $(LIBSRC) mkrtp.c patpat.c proto.c serve.c uochain.c uopatch.c \
-	uortp.c util.c
+	uopatchsrv.c uortp.c util.c
 HDR = catalog.h pack.h patpat.h proto.h rtp.h util.h
 LIBOBJ = $(LIBSRC:.c=.o)
 OBJ = $(SRC:.c=.o)
@@ -25,9 +25,9 @@ all: $(BIN)
 $(BIN) $(TESTBIN): %: %.o util.o $(LIB)
 	$(CC) $(LDFLAGS) -o $@ $(filter %.o,$^) $(LIB)
 
-uochain uopatch: patpat.o
+uochain uopatch uopatchsrv: patpat.o
 
-uopatch: proto.o
+uopatch uopatchsrv: proto.o
 
 $(LIB): $(LIBOBJ)
 	$(AR) rcs $@ $(LIBOBJ)

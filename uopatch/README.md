@@ -134,6 +134,42 @@ goes on from there the next time, to the same version or a later one. It stops
 at a file that is missing or another version than the patch needs, as the
 original does. uochain goes on with the others.
 
+## uopatchsrv
+
+uopatchsrv gives clients their patches, to the original `uopatch.exe` as to
+uopatch.
+
+```
+uopatchsrv [-v] [-m text] [-p port] tree ...
+uopatchsrv [-v] [-p port] -D text
+uopatchsrv [-v] [-p port] -r host:port
+
+  -D text        give no patches, only show the text
+  -m text        show the text first
+  -p port        listen on this port, by default 8888
+  -r host:port   send the clients to another server
+  -v             print the port and what each client asks for
+```
+
+Each tree is a directory of patches. For example:
+
+```
+$ uopatchsrv GOLD AOS2D UOML UOSA &
+$ uopatch -s localhost ~/uo
+```
+
+A client gets the patches of the components in its `verinfo`, each in the
+order of the numbers. If `patpat.def` sets a number that no patch has, the
+list ends there, and the client gets the rest once it has started. Port 0
+stands for any free port. The protocol is described in `proto.h`.
+
+There can be 128 clients at a time, and each one can be silent for 10 minutes.
+On a public server, a firewall should limit the connections of one address.
+
+The original `uopatch.exe` needs a directory `patch` beside it, and takes the
+server from `vercfg`, where it stands in a line such as `127.0.0.1 8888`. The
+one that 4.0.0p brings takes it from `Vercfg.cfg`.
+
 ## The original library
 
 `librtp.a` holds the code for other programs, with its functions in `rtp.h`
