@@ -37,7 +37,7 @@ shift $((OPTIND - 1))
 [ -z "$refdir" ] || [ "$mode" = c ] || usage
 srcdir=$1
 dstdir=$2
-wombat=$(dirname "$0")/wombat
+wombat=$(dirname "$(readlink -f "$0")")/wombat
 
 if [ -n "$refdir" ] && [ ! -d "$refdir" ]; then
 	echo "convert.sh: $refdir is no directory" >&2

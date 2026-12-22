@@ -320,6 +320,27 @@ is 'the scripts around the bad one' \
 3.m 10350000161fbd17033207
 4.m 310b00001613e11504f63b'
 
+fails 1 "$(LC_ALL=C mkdir -p "$tmp/in.m" 2>&1)" \
+	./convert.sh -d "$tmp/ref" "$tmp/in.m"
+
+# The new strings have the same order in every language.
+mkdir "$tmp/new"
+echo 'a = "x";' >"$tmp/new/B.m"
+echo 'a = "y";' >"$tmp/new/a.m"
+language=$(locale -a | grep -im 1 '^en_US\.utf-*8$')
+LC_ALL=${language:-C} prints '' \
+	./convert.sh -c -s "$tmp/sdb.txt" "$tmp/new" "$tmp/coded"
+is 'the order of new strings' "$(tail -n 2 "$tmp/sdb.txt")" $'"x"\n"y"'
+
+# It finds wombat beside itself, also through a link.
+ln -s "$PWD/convert.sh" "$tmp/convert"
+for script in "$PWD/convert.sh" "$tmp/convert"; do
+	(cd "$tmp" && "$script" -d ref elsewhere) >"$tmp/out" 2>&1
+	is "${script##*/} elsewhere" \
+		"$? $(cat "$tmp/out" "$tmp/elsewhere/1.m")" '0 a = 0x01;'
+	rm -r "$tmp/elsewhere"
+done
+
 # The formatter writes the decoder's layout and keeps the comments.
 cat >"$tmp/messy.m" <<'END'
 // top of the file
