@@ -8,6 +8,30 @@ most teleporters are those of [RunUO](https://github.com/runuo/runuo), and most
 doors those of [UOX3](https://github.com/UOX3DevTeam/UOX3). They come from the
 files of these two.
 
+## dynfill.sh
+
+dynfill.sh makes a whole world: the save of the demo and all that the tools
+below add to it. It is Britannia as it was early in 1999.
+
+```
+dynfill.sh [-l] [-o dir] [rundir]
+```
+
+The new `dynidx0.mul` and `dynamic0.mul` go to `dir`, or else to `out`. The map
+is the one in `rundir`, the directory of a server, or else that of
+draxinar/rundir. The script builds the tools, and downloads what it needs into
+`testdata/`.
+
+- RunUO also has what came later: the champions, the orc caves, the star room,
+  Khaldun, the quests and the ferry of Skara Brae. With `-l`, the world has it
+  too.
+- The players, creatures and eggs of the demo go, with all people but its five
+  shopkeepers and its guard, and so do the scripts of its tutorial. The items on
+  its island, Ocllo, stay for good, and the server fills its empty containers
+  like those of other towns. The bank there has the sign of the counselors in
+  the demo, and gets its own.
+- The server adds the creatures when it starts on the new world.
+
 ## decofill
 
 decofill places the furniture, signs and other decoration of RunUO.

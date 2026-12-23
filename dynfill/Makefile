@@ -4,7 +4,7 @@ LDFLAGS ?=
 
 BIN = decofill doorfill scriptfill signfill treefill
 LIB = ../lib/libuo.a
-TESTS = $(BIN:=-test.sh) teleporters-test.sh
+TESTS = $(BIN:=-test.sh) teleporters-test.sh dynfill-test.sh
 
 .DELETE_ON_ERROR:
 
@@ -25,12 +25,14 @@ clean:
 
 test: $(TESTS)
 
+# The suites of the scripts run make themselves, with flags of their own.
 $(TESTS): others
-	@./$@
+	@MAKEFLAGS= ./$@
 
 # The suites also use programs of other directories.
 others: $(BIN)
 	@$(MAKE) -s -C ../dynconv
+	@$(MAKE) -s -C ../dynutil
 	@$(MAKE) -s -C ../uopatch uortp
 
 .PHONY: all clean test others FORCE $(TESTS)

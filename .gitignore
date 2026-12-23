@@ -1,6 +1,7 @@
 *.a
 *.exe
 *.o
+out/
 /testdata
 /dynconv/dynconv
 /dynfill/decofill
