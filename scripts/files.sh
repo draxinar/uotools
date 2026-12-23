@@ -5,7 +5,8 @@
 # shellcheck source=scripts/check.sh
 . ../scripts/check.sh
 
-# tile type flags weight name: set the record of a type in tiledata.mul.
+# tile type flags weight name [height]: set the record of a type in
+# tiledata.mul. ../lib/tiledata.c tells of its format.
 tile() {
 	local items=$((512 * (4 + 32 * 26))) size=$((4 + 32 * 37))
 	local group=$(($1 / 32)) at
@@ -13,8 +14,8 @@ tile() {
 	at=$((items + group * size + 4 + $1 % 32 * 37))
 	truncate -s $((items + 512 * size)) "$tmp/tiledata.mul"
 	{
-		le32 "$2" "$3" 0 0
-		printf '\0%s' "$4"
+		le32 "$2" "$3" 0 0 "${5:-0}" | head -c 17
+		printf %s "$4"
 	} | dd of="$tmp/tiledata.mul" bs=1 seek="$at" conv=notrunc status=none
 }
 
@@ -53,6 +54,45 @@ cliloc() {
 			printf %s "$text"
 		done
 	} >"$tmp/cliloc.enu"
+}
+
+# blockat x y: the number of the block that a place is in.
+blockat() {
+	local column=$(($1 / 8))
+
+	echo $((column * 512 + $2 / 8))
+}
+
+# ground x y z: set the height of the ground at a place in map0.mul, which is 0
+# elsewhere.
+ground() {
+	local at
+
+	at=$(($(blockat "$1" "$2") * 196 + ($2 % 8 * 8 + $1 % 8) * 3 + 6))
+	truncate -s $((393216 * 196)) "$tmp/map0.mul"
+	le32 "$3" | head -c 1 |
+		dd of="$tmp/map0.mul" bs=1 seek="$at" conv=notrunc status=none
+}
+
+# statics: write staidx0.mul and statics0.mul with the items on standard input,
+# which has the type and the place of one on each line.
+statics() {
+	local at=0 b block=-1 len type x y z
+
+	rm -f "$tmp/staidx0.mul"
+	truncate -s $((393216 * 12)) "$tmp/staidx0.mul"
+	while read -r type x y z; do
+		echo "$(blockat "$x" "$y") $type $x $y $z"
+	done | sort -s -n -k 1,1 | while read -r b type x y z; do
+		[ "$b" = "$block" ] || len=0
+		block=$b
+		len=$((len + 7))
+		at=$((at + 7))
+		le32 $((at - len)) $len | dd of="$tmp/staidx0.mul" bs=1 \
+			seek=$((b * 12)) conv=notrunc status=none
+		le32 $((type | x % 8 << 16 | y % 8 << 24)) $((z & 0xFF)) |
+			head -c 7
+	done >"$tmp/statics0.mul"
 }
 
 # lines: put each object of a world on a line.

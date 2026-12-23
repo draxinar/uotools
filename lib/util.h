@@ -17,5 +17,6 @@ char *format(const char *fmt, ...);
 void differ(const char *a, const char *b);
 uint8_t *readfile(const char *path, size_t *n);
 void flush(void);
+uint16_t get16(const uint8_t *p);
 uint32_t get32(const uint8_t *p);
 void put32(uint32_t n, FILE *f);

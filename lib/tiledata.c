@@ -3,9 +3,9 @@
  *
  * The file has 512 groups of types of ground and then the groups of items. A
  * group is an unused number of 4 bytes and 32 records. The one of an item has
- * its flags, its weight, 12 bytes that the tools do without, and its name.
- * Flags take 4 bytes, and from client 7.0.9.0 on 8, of which the first 4 are as
- * before.
+ * its flags, its weight, 11 bytes that the tools do without, its height and its
+ * name. Flags take 4 bytes, and from client 7.0.9.0 on 8, of which the first 4
+ * are as before.
  *
  * ouo d60481a8 load.c Terrain_LoadTileData, 0x004E1613
  */
@@ -73,6 +73,7 @@ readtiledata(Tiledata *t, const char *path)
 		tile->flags = get32(p);
 		p += width;
 		tile->weight = p[0];
+		tile->height = p[12];
 		memmove(tile->name, p + 13, 20);
 		p += ITEM;
 	}

@@ -20,3 +20,4 @@ void badline(const Lines *l, const char *want);
 int readint(char **s, int *n);
 int readplace(char **s, int *x, int *y, int *z);
 int skip(char **s, const char *text);
+int nextnumber(char **s, int *n);

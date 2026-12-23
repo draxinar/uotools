@@ -4,6 +4,7 @@
 /testdata
 /dynconv/dynconv
 /dynfill/decofill
+/dynfill/doorfill
 /dynutil/dynmerge
 /dynutil/dynremap
 /dynutil/dynstrip

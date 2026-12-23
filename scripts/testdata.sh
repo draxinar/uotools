@@ -161,6 +161,12 @@ for set; do
 			/Data/signs.cfg /Scripts/Commands/GenTeleporter.cs \
 			/Scripts/Items/Addons/ /Scripts/Misc/DoorGenerator.cs
 		;;
+	# the doors of UOX3
+	doors)
+		github doors UOX3DevTeam/UOX3 \
+			4560ae841bac898817143d7aa95ce59f47ab98e0 \
+			/data/js/jsdata/worldtemplates/felucca_doors.jsdata
+		;;
 	# the patch to client 3.0.8z, which has the text of all signs
 	cliloc)
 		github cliloc Delphi79/Ultima-Online-OSI-Patch-Library \

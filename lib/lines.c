@@ -114,3 +114,25 @@ skip(char **s, const char *text)
 	*s += n;
 	return 1;
 }
+
+/*
+ * nextnumber reads the next number in what is left of a line, whatever stands
+ * before it, as readint does. The digits in a name are part of the name.
+ */
+int
+nextnumber(char **s, int *n)
+{
+	char *p;
+
+	p = *s;
+	while (*p != '\0' && !isdigit((unsigned char)*p)) {
+		if (!isalpha((unsigned char)*p++))
+			continue;
+		while (isalnum((unsigned char)*p))
+			p++;
+	}
+	if (p > *s && p[-1] == '-')
+		p--;
+	*s = p;
+	return readint(s, n);
+}

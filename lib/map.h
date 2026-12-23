@@ -24,5 +24,6 @@ struct Area {
 };
 
 int blockat(int x, int y);
+void blockplace(int block, int *x, int *y);
 int inarea(const Area *a, int x, int y);
 int parsearea(Area *a, const char *s);

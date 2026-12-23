@@ -23,6 +23,18 @@ blockat(int x, int y)
 }
 
 /*
+ * blockplace sets x and y to the place of the first tile of a block.
+ *
+ * ouo d60481a8 blockmanager.c CBlockManager_GetBlockOrigin, 0x0042F229
+ */
+void
+blockplace(int block, int *x, int *y)
+{
+	*x = block / (MAPHEIGHT / 8) * 8;
+	*y = block % (MAPHEIGHT / 8) * 8;
+}
+
+/*
  * inarea reports whether a tile is in an area.
  */
 int

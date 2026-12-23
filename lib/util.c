@@ -160,6 +160,15 @@ flush(void)
 }
 
 /*
+ * get16 returns the number in the two bytes at p, the low one first.
+ */
+uint16_t
+get16(const uint8_t *p)
+{
+	return (uint16_t)(p[1] << 8 | p[0]);
+}
+
+/*
  * get32 returns the number in the four bytes at p, the low one first.
  */
 uint32_t

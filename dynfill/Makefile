@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = decofill
+BIN = decofill doorfill
 LIB = ../lib/libuo.a
 TESTS = $(BIN:=-test.sh)
 
@@ -30,6 +30,7 @@ $(TESTS): others
 
 # The suites also use programs of other directories.
 others: $(BIN)
+	@$(MAKE) -s -C ../dynconv
 	@$(MAKE) -s -C ../uopatch uortp
 
 .PHONY: all clean test others FORCE $(TESTS)

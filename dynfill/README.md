@@ -32,3 +32,23 @@ fireplaces and levers. Everything stays at its place for good.
   a gate is.
 - `WaterVatSouth`, `WaterVatEast` and `ChampionSkullPlatform` are left out.
 - `cliloc.enu`, from client 3.0.8z or later, has the text of the signs.
+
+## doorfill
+
+doorfill hangs the doors of UOX3, and doors in the other openings of walls in
+towns, by the rule of RunUO.
+
+```
+doorfill map0.mul staidx0.mul statics0.mul tiledata.mul doors.jsdata DoorGenerator.cs [world.txt]
+```
+
+`doors.jsdata` is a list such as UOX3's `felucca_doors.jsdata`, and
+`Scripts/Misc/DoorGenerator.cs` of RunUO names the towns and the types of wall.
+An opening is one or two tiles wide. A door needs a floor, and nothing may be in
+its way, on the map or in the world, which has the other doors, and comes from
+standard input if no file is given. A door of the list needs something on both
+sides of the opening, such as a wall.
+
+On the demo's part of the map, the list and the rule both find the places of all
+68 doors of the demo. The list has all hinges on the right side, and the rule
+those of 57 doors.
