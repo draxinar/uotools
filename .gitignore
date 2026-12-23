@@ -12,6 +12,7 @@ out/
 /dynutil/dynmerge
 /dynutil/dynremap
 /dynutil/dynstrip
+/mul/cliloc
 /uopatch/mkrtp
 /uopatch/serve
 /uopatch/uochain

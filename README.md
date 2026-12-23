@@ -9,6 +9,7 @@ Tools for the data files of Ultima Online and of its 1998 demo server.
 - [dynconv](dynconv/): convert the saved world between its files and text
 - [dynfill](dynfill/): make a world with all of Britannia
 - [dynutil](dynutil/): change the world as text
+- [mul](mul/): print files of the client and the server as text
 - [uopatch](uopatch/): apply, get and serve the patches of the client, and
   bring it to any version
 - [wombat](wombat/): decode, encode and format Wombat scripts

@@ -172,6 +172,12 @@ for set; do
 		github cliloc Delphi79/Ultima-Online-OSI-Patch-Library \
 			6357df95c63f55f32ce10221fd731b05c3273ac6 /3-0-8z.rtp
 		;;
+	# two patches with message files of the earlier kind
+	oldcliloc)
+		github oldcliloc Delphi79/Ultima-Online-OSI-Patch-Library \
+			6357df95c63f55f32ce10221fd731b05c3273ac6 \
+			/1-26-4i.rtp /3-0-5e.rtp
+		;;
 	# Origin's patches from client 1.25.35 up to 4.0.11f, 0.2 GB
 	patches)
 		github patches Delphi79/Ultima-Online-OSI-Patch-Library \

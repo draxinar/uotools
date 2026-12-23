@@ -5,7 +5,7 @@
 typedef struct Message Message;
 struct Message {
 	int number;
-	char *text;
+	char *text; /* in UTF-8 */
 };
 
 typedef struct Cliloc Cliloc;

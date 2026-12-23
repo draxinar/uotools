@@ -487,10 +487,9 @@ done
 broken 2 ':2: want a region' <<<"version 64207"$'\n'"$region 0"
 broken 2 ':2: want a region' <<<"$region"$'\nversion 64206'
 broken 2 ':1: a zero byte' < <(printf '%s\0x\n' "$region")
-old=': want a cliloc file of client 3.0.8z or later'
+old=': want a cliloc file'
 broken 3 "$old" </dev/null
 broken 3 "$old" < <(le32 2 | head -c 3)
-broken 3 "$old" <<<'FORM....DATA'
 for n in -1 10 13; do
 	broken 3 "$cut" < <(head -c "$n" "${data[3]}")
 done
