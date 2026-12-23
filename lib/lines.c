@@ -17,13 +17,14 @@
 #include "util.h"
 
 /*
- * openlines opens a text file, or says why it cannot and exits.
+ * openlines opens a text file, or standard input if path is NULL. If it cannot,
+ * it says why and exits.
  */
 void
 openlines(Lines *l, const char *path)
 {
-	l->path = path;
-	l->f = fopen(path, "r");
+	l->path = path != NULL ? path : "standard input";
+	l->f = path != NULL ? fopen(path, "r") : stdin;
 	if (l->f == NULL)
 		error("cannot open %s: %s", path, strerror(errno));
 	l->line = NULL;

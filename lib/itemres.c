@@ -3,7 +3,8 @@
  *
  * It has, for each type, the number of its resources in 4 bytes and then the
  * resources. One has three amounts of 4 bytes, a byte for its kind, 16 unused
- * bytes, and its number in 4 bytes, of which the server takes 2.
+ * bytes, and its number in 4 bytes, of which the server takes 2. What it skips
+ * is always 0.
  *
  * ouo d60481a8 load.c LoadItemRes, 0x004E1DB3
  */
@@ -11,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "itemres.h"
 #include "util.h"
@@ -23,6 +25,7 @@ enum { RECORD = 33 };
 void
 readitemres(Itemres *r, const char *path)
 {
+	static const uint8_t zeros[16];
 	Resource *p;
 	uint8_t *data;
 	size_t i, n;
@@ -45,6 +48,10 @@ readitemres(Itemres *r, const char *path)
 			p->value = (int32_t)get32(data + i + 8);
 			p->kind = data[i + 12];
 			p->id = (int)(get32(data + i + 29) & 0xFFFF);
+			if (memcmp(data + i + 13, zeros, sizeof zeros) != 0 ||
+			    get32(data + i + 29) > 0xFFFF)
+				error("%s: type 0x%04X: want 0 in the bytes "
+				    "that the server skips", path, type);
 			i += RECORD;
 		}
 	}

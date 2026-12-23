@@ -42,3 +42,33 @@ $ itemname tiledata.mul | grep 'metal chest'
 0x0E41	metal chest
 0x0E7C	metal chest
 ```
+
+## itemres
+
+itemres turns `itemres.mul` into text and back. That file tells the server what
+an item of each type yields, such as the fruit of a tree.
+
+```
+itemres -d itemres.mul
+itemres -e [in.txt]
+```
+
+`-d` prints the file as text, and `-e` turns the text, from a file or standard
+input, into the file again:
+
+```
+$ itemres -d itemres.mul >itemres.txt
+$ vi itemres.txt
+$ itemres -e itemres.txt >itemres.new && mv itemres.new itemres.mul
+```
+
+A line such as `0x0C95 20 3 50 5 50` has:
+
+| Number | Meaning |
+|---|---|
+| `0x0C95` | the type of the item |
+| `20` | the resource, from 0 to 101 |
+| `3` | its kind, which is 3 for all that one can take |
+| `50` | the most that the item can have, and what a new one has |
+| `5` | how much grows again |
+| `50` | how much counts for the price |
