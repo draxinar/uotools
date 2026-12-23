@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = runuo2reg
+BIN = runuo2reg runuo2tmpl
 LIB = ../lib/libuo.a
 TESTS = $(BIN:=-test.sh)
 

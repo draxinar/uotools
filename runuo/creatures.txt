@@ -1,0 +1,13 @@
+# creatures.txt: creatures of RunUO that the server lacks. A line has a free
+# number for the template and the file of the class below Scripts.
+
+610 Mobiles/Monsters/Humanoid/Magic/FireGargoyle.cs
+612 Mobiles/Monsters/Ore Elementals/DullCopperElemental.cs
+613 Mobiles/Animals/Mounts/SwampDragon.cs
+616 Mobiles/Monsters/Humanoid/Melee/HordeMinion.cs
+618 Mobiles/Monsters/Humanoid/Melee/ShadowFiend.cs
+619 Mobiles/Monsters/Humanoid/Magic/AncientLich.cs
+638 Mobiles/Monsters/Humanoid/Melee/ArcticOgreLord.cs
+641 Mobiles/Special/HarrowerTentacles.cs
+646 Mobiles/Monsters/Plant/Melee/Bogling.cs
+647 Mobiles/Monsters/Plant/Melee/BogThing.cs

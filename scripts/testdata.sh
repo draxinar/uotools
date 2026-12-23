@@ -173,6 +173,25 @@ for set; do
 			71b2794f12eb6f948b1c5598ae8b350401a22d4d \
 			/Data/Regions.xml
 		;;
+	# the creatures of RunUO
+	creatures)
+		github creatures runuo/runuo \
+			71b2794f12eb6f948b1c5598ae8b350401a22d4d \
+			/Scripts/Mobiles/Animals/ /Scripts/Mobiles/Monsters/ \
+			/Scripts/Mobiles/Special/
+		;;
+	# the creatures of the server, and the names that it gives to numbers
+	templates)
+		github templates draxinar/rundir \
+			556084d46c8d1f9e06f44679af0526c06adba915 \
+			/bank/defines /bank/templatestable.dat
+		;;
+	# the patches to client 3.0.6e that make its Body.def
+	bodies)
+		github bodies Delphi79/Ultima-Online-OSI-Patch-Library \
+			6357df95c63f55f32ce10221fd731b05c3273ac6 \
+			/3-0-4p.rtp /3-0-6e.rtp
+		;;
 	# the patch to client 3.0.8z, which has the text of all signs
 	cliloc)
 		github cliloc Delphi79/Ultima-Online-OSI-Patch-Library \
