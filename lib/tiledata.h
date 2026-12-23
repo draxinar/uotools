@@ -1,5 +1,5 @@
 /*
- * tiledata.h: the types of items, from tiledata.mul.
+ * tiledata.h: the types of ground and of items, from tiledata.mul.
  */
 
 /*
@@ -22,12 +22,13 @@ struct Tile {
 };
 
 /*
- * All types, which are at least 0x4000. A type is an index of tile.
+ * All types. A type of item is an index of tile, which has at least 0x4000.
  */
 typedef struct Tiledata Tiledata;
 struct Tiledata {
 	Tile *tile;
 	int n;
+	uint16_t texture[0x4000]; /* of each type of ground, or 0 */
 };
 
 void readtiledata(Tiledata *t, const char *path);

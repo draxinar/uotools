@@ -2,10 +2,11 @@
  * tiledata.c: read tiledata.mul.
  *
  * The file has 512 groups of types of ground and then the groups of items. A
- * group is an unused number of 4 bytes and 32 records. The one of an item has
- * its flags, its weight, 11 bytes that the tools do without, its height and its
- * name. Flags take 4 bytes, and from client 7.0.9.0 on 8, of which the first 4
- * are as before.
+ * group is an unused number of 4 bytes and 32 records. The one of a type of
+ * ground has its flags, its texture in 2 bytes, and its name. The one of an
+ * item has its flags, its weight, 11 bytes that the tools do without, its
+ * height and its name. Flags take 4 bytes, and from client 7.0.9.0 on 8, of
+ * which the first 4 are as before.
  *
  * ouo d60481a8 load.c Terrain_LoadTileData, 0x004E1613
  */
@@ -45,7 +46,7 @@ countitems(size_t n, size_t width)
 }
 
 /*
- * readtiledata reads the types of items, or says why it cannot and exits.
+ * readtiledata reads the types, or says why it cannot and exits.
  */
 void
 readtiledata(Tiledata *t, const char *path)
@@ -65,7 +66,14 @@ readtiledata(Tiledata *t, const char *path)
 	if (t->n == 0)
 		error("%s: %zu bytes are the wrong size", path, n);
 	t->tile = check(calloc((size_t)t->n, sizeof t->tile[0]));
-	p = data + 512 * (4 + 32 * (width + LAND));
+	p = data;
+	for (i = 0; i < 512 * 32; i++) {
+		if (i % 32 == 0)
+			p += 4;
+		p += width;
+		t->texture[i] = get16(p);
+		p += LAND;
+	}
 	for (i = 0; i < t->n; i++) {
 		if (i % 32 == 0)
 			p += 4;

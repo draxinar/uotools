@@ -56,21 +56,27 @@ cliloc() {
 	} >"$tmp/cliloc.enu"
 }
 
+# The first place of the map, and its size in blocks.
+mapx=0
+mapy=0
+columns=768
+rows=512
+
 # blockat x y: the number of the block that a place is in.
 blockat() {
-	local column=$(($1 / 8))
+	local column=$((($1 - mapx) / 8))
 
-	echo $((column * 512 + $2 / 8))
+	echo $((column * rows + ($2 - mapy) / 8))
 }
 
-# ground x y z: set the height of the ground at a place in map0.mul, which is 0
-# elsewhere.
+# ground x y z [type]: set the ground at a place in map0.mul, which has height 0
+# and type 0 elsewhere.
 ground() {
 	local at
 
-	at=$(($(blockat "$1" "$2") * 196 + ($2 % 8 * 8 + $1 % 8) * 3 + 6))
-	truncate -s $((393216 * 196)) "$tmp/map0.mul"
-	le32 "$3" | head -c 1 |
+	at=$(($(blockat "$1" "$2") * 196 + ($2 % 8 * 8 + $1 % 8) * 3 + 4))
+	truncate -s $((columns * rows * 196)) "$tmp/map0.mul"
+	le32 $((${4:-0} | ($3 & 0xFF) << 16)) | head -c 3 |
 		dd of="$tmp/map0.mul" bs=1 seek="$at" conv=notrunc status=none
 }
 
@@ -80,7 +86,7 @@ statics() {
 	local at=0 b block=-1 hue len type x y z
 
 	rm -f "$tmp/staidx0.mul"
-	truncate -s $((393216 * 12)) "$tmp/staidx0.mul"
+	truncate -s $((columns * rows * 12)) "$tmp/staidx0.mul"
 	while read -r type x y z hue; do
 		echo "$(blockat "$x" "$y") $type $x $y $z ${hue:-0}"
 	done | sort -s -n -k 1,1 | while read -r b type x y z hue; do
