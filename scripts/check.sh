@@ -81,6 +81,11 @@ full() {
 	"$@" >/dev/full
 }
 
+# mute command ...: run a command whose standard output goes nowhere.
+mute() {
+	"$@" >/dev/null
+}
+
 # le32 number ...: write numbers of four bytes, the low one first.
 le32() {
 	local n x

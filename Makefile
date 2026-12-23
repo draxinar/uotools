@@ -1,4 +1,4 @@
-SUBDIRS = lib dynconv dynfill dynutil mapimg mul scripts uopatch wombat
+SUBDIRS = lib dynconv dynfill dynutil mapimg mul runuo scripts uopatch wombat
 
 # Build every tool.
 all:

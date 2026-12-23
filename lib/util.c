@@ -149,6 +149,22 @@ readfile(const char *path, size_t *n)
 }
 
 /*
+ * readstring returns a text file as a string, for the caller to free. If it
+ * cannot, or if there is a zero byte in the text, it says why and exits.
+ */
+char *
+readstring(const char *path)
+{
+	char *s;
+	size_t n;
+
+	s = (char *)readfile(path, &n);
+	if (strlen(s) != n)
+		error("%s: a zero byte", path);
+	return s;
+}
+
+/*
  * flush writes what is left of standard output. If anything could not be
  * written, it says why and exits.
  */

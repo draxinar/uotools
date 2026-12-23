@@ -167,6 +167,12 @@ for set; do
 			4560ae841bac898817143d7aa95ce59f47ab98e0 \
 			/data/js/jsdata/worldtemplates/felucca_doors.jsdata
 		;;
+	# the regions of RunUO
+	regions)
+		github regions runuo/runuo \
+			71b2794f12eb6f948b1c5598ae8b350401a22d4d \
+			/Data/Regions.xml
+		;;
 	# the patch to client 3.0.8z, which has the text of all signs
 	cliloc)
 		github cliloc Delphi79/Ultima-Online-OSI-Patch-Library \
