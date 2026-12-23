@@ -13,6 +13,7 @@ out/
 /dynutil/dynremap
 /dynutil/dynstrip
 /mul/cliloc
+/mul/itemname
 /uopatch/mkrtp
 /uopatch/serve
 /uopatch/uochain
