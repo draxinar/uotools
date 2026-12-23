@@ -120,3 +120,13 @@ The first line for a type at a place counts, and with the text `-` there is no
 such sign. A post has no text. [data/signs.cfg](data/signs.cfg) comes before
 RunUO's list. It has signs that RunUO lacks, and some that RunUO has in another
 place. Some of its places and types are a guess, and it says so.
+
+## treefill
+
+treefill puts a fruit tree on each fruit tree of the map.
+
+```
+treefill staidx0.mul statics0.mul tiledata.mul itemres.mul
+```
+
+Those of the map are only part of its picture, and one picks fruit from an item.

@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 LDFLAGS ?=
 
-BIN = decofill doorfill scriptfill signfill
+BIN = decofill doorfill scriptfill signfill treefill
 LIB = ../lib/libuo.a
 TESTS = $(BIN:=-test.sh) teleporters-test.sh
 

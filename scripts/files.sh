@@ -75,23 +75,23 @@ ground() {
 }
 
 # statics: write staidx0.mul and statics0.mul with the items on standard input,
-# which has the type and the place of one on each line.
+# which has the type and the place of one on each line, and maybe a hue.
 statics() {
-	local at=0 b block=-1 len type x y z
+	local at=0 b block=-1 hue len type x y z
 
 	rm -f "$tmp/staidx0.mul"
 	truncate -s $((393216 * 12)) "$tmp/staidx0.mul"
-	while read -r type x y z; do
-		echo "$(blockat "$x" "$y") $type $x $y $z"
-	done | sort -s -n -k 1,1 | while read -r b type x y z; do
+	while read -r type x y z hue; do
+		echo "$(blockat "$x" "$y") $type $x $y $z ${hue:-0}"
+	done | sort -s -n -k 1,1 | while read -r b type x y z hue; do
 		[ "$b" = "$block" ] || len=0
 		block=$b
 		len=$((len + 7))
 		at=$((at + 7))
 		le32 $((at - len)) $len | dd of="$tmp/staidx0.mul" bs=1 \
 			seek=$((b * 12)) conv=notrunc status=none
-		le32 $((type | x % 8 << 16 | y % 8 << 24)) $((z & 0xFF)) |
-			head -c 7
+		le32 $((type | x % 8 << 16 | y % 8 << 24)) \
+			$((z & 0xFF | hue << 8)) | head -c 7
 	done >"$tmp/statics0.mul"
 }
 
