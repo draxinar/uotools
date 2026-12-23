@@ -3,6 +3,7 @@
 *.o
 out/
 /testdata
+/decrypt/decrypt
 /dynconv/dynconv
 /dynfill/decofill
 /dynfill/doorfill

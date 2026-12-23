@@ -123,6 +123,24 @@ mirror() {
 	keep "$@"
 }
 
+# clients set [file sha256] ...: fetch clients of the mirror into testdata/set.
+clients() {
+	local new=$tmp/$1 url=https://mirror.ashkantra.de/clients source=("$@")
+
+	if have "$@"; then
+		return
+	fi
+	needs curl
+	fetching "$url"
+	mkdir "$new"
+	shift
+	while [ $# -gt 0 ]; do
+		download "$new/$1" "$url/$1" "$2"
+		shift 2
+	done
+	keep "${source[@]}"
+}
+
 for set; do
 	case "$set" in
 	# the scripts of the 1998 demo server, compiled and decoded
@@ -213,6 +231,35 @@ for set; do
 		github client draxinar/uoclients \
 			6e9411097a47842af2d357cf6a15e11164c5a9a6 \
 			/client_1.25.35.exe
+		;;
+	# clients with different ciphers, and the God client, which sends plain
+	# data
+	ciphers)
+		github ciphers draxinar/uoclients \
+			6e9411097a47842af2d357cf6a15e11164c5a9a6 \
+			/client_1.25.35.exe /client_1.26.0.exe \
+			/client_2.0.0c.exe /client_2.0.8.exe \
+			/client_7.0.24.2.exe /godclient208n.exe
+		;;
+	# the oldest clients, one that has the bytes of the mask of its login
+	# key twice, the latest one, two of Kingdom Reborn, and an Enhanced
+	# Client
+	clients)
+		clients clients \
+			client_1.23.exe \
+			e5ebe07148034b8d7f47e2828075ce93ef779c53fb3acf8edc7cdca5aac35195 \
+			client_1.25.0.exe \
+			35c4903d50c56c5f8f1de5e5fb72ec310d0e5b074656be31a20ebf82946d6f02 \
+			client_1.25.32_nont2a.exe \
+			f17d6269e36cd345f177023683aed99c15a851e52ed0fed773400374eda26ec7 \
+			client_7.0.118.46.exe \
+			3e5a0193cd8af909c00ed3642475854ba360b9cd1f3fa0dfaa325afc9824f41e \
+			UOKR.2-45-3-13.exe \
+			e94190c52febc13585a159f44f976686835ee4140197d0363a4d00ce6ab6e25b \
+			UOKR.2-57-0-17.exe \
+			b6ab0422c25e22c3e97d6220d3284723f2fb44039c4a4e7a0c3b7cc10acb1715 \
+			UOSA_4.0.118.50.exe \
+			9383c2439f97585c16978a942922ace87cce0d9af3241dc3e79834cefbc6c66a
 		;;
 	# RTPatch 7.00, which came with 4.0.0p
 	dll)

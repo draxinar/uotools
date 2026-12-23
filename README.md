@@ -6,6 +6,7 @@ Tools for the data files of Ultima Online and of its 1998 demo server.
 [ouo](https://github.com/draxinar/ouo) is that server in C, and
 [rundir](https://github.com/draxinar/rundir) has its data.
 
+- [decrypt](decrypt/): make a client send and receive plain data
 - [dynconv](dynconv/): convert the saved world between its files and text
 - [dynfill](dynfill/): make a world with all of Britannia
 - [dynutil](dynutil/): change the world as text
@@ -29,8 +30,9 @@ make fuzz        feed random files to the readers
 make tidy        check the code with clang-tidy and shellcheck
 ```
 
-The suites read real game files. `scripts/testdata.sh` downloads them with git,
-Git LFS and curl into `testdata/` on the first run and keeps them there.
+The suites read real game files. `scripts/testdata.sh` downloads them, 0.4 GB,
+with git, Git LFS and curl into `testdata/` on the first run and keeps them
+there.
 
 Some functions are copies of those in ouo, and their comments say which.
 `scripts/sync.sh ouodir` lists what has changed there since.

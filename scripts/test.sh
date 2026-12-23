@@ -154,6 +154,15 @@ fails 0 "testdata.sh: fetching $site" "$fetch" gold
 same 'the archive' "$tmp/testdata/gold/file" "$tmp/archive"
 prints '' "$fetch" gold
 
+# A set of clients has each one under its own name.
+fails 0 'testdata.sh: fetching https://mirror.ashkantra.de/clients' \
+	"$fetch" clients
+for client in client_1.23 UOSA_4.0.118.50; do
+	same "$client" "$tmp/testdata/clients/$client.exe" "$tmp/archive"
+done
+prints '' "$fetch" clients
+rm -r "$tmp/testdata/clients"
+
 # The new archive has another checksum, and the last one never ends.
 echo 01234567890 >"$tmp/archive"
 rm "$tmp/testdata/gold/.stamp"
