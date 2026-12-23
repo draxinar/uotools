@@ -95,3 +95,28 @@ awk -f teleporters.awk table.cfg ... GenTeleporter.cs decoration.cfg ...
 They are in `Scripts/Commands/GenTeleporter.cs` and in the decoration. The other
 tables have stairs and teleporters with scripts of their own, and take the place
 of those of RunUO.
+
+## signfill
+
+signfill places the signs of Britannia, from lists such as RunUO's
+`Data/signs.cfg`.
+
+```
+signfill cliloc.enu signs.cfg ...
+```
+
+A line has the map, the type of the sign, its place and its text, which can be
+the number of a message in the client's `cliloc.enu`, from client 3.0.8z or
+later:
+
+```
+0 3007 1640 1688 32 #1016045
+0 3084 2732 2192 0 A place fer yer stuff
+0 3083 2232 1199 0 -
+0 2978 3778 2256 20
+```
+
+The first line for a type at a place counts, and with the text `-` there is no
+such sign. A post has no text. [data/signs.cfg](data/signs.cfg) comes before
+RunUO's list. It has signs that RunUO lacks, and some that RunUO has in another
+place. Some of its places and types are a guess, and it says so.
