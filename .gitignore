@@ -5,6 +5,7 @@
 /dynconv/dynconv
 /dynfill/decofill
 /dynfill/doorfill
+/dynfill/scriptfill
 /dynutil/dynmerge
 /dynutil/dynremap
 /dynutil/dynstrip

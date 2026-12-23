@@ -52,3 +52,46 @@ sides of the opening, such as a wall.
 On the demo's part of the map, the list and the rule both find the places of all
 68 doors of the demo. The list has all hinges on the right side, and the rule
 those of 57 doors.
+
+## scriptfill
+
+scriptfill places the objects that scripts bring to life, from tables such as
+those in [data/scripts](data/scripts/): moongates, teleporters, shrines, bounty
+boards, the doors, switches and traps of dungeons, and the masters of bounties,
+town criers and guilds.
+
+```
+scriptfill tiledata.mul regions.txt world.txt file.cfg ...
+```
+
+A line of a table has the place of an object, its type and its scripts. The
+server keeps an object of the type `-` to itself:
+
+```
+5425 1875 13 0x1092 cov1_gas_trap_switch
+512 1559 0 - teleporter @loc dest 5394 127 0
+5493,200,3x8 0x1092 sha_teler_switch + sha_switch_hint
+```
+
+- An area such as `5493,200,3x8` stands for the places of all items of the type
+  that the world has there, and of levers in either position. That world is the
+  one of decofill.
+- A script has the values of its variables behind it, each with its kind: `int`,
+  `str`, `loc`, `obj` or `lis`. With `@`, a variable is one of the object.
+- The scripts are those of draxinar/rundir. Its server runs a script's trigger
+  `creation` when it makes an object, but not when it loads one, so the tables
+  give the values that the trigger sets.
+- Some places are a guess, and the tables say so.
+
+## teleporters.awk
+
+teleporters.awk makes a table for scriptfill with the teleporters and serpent
+pillars of RunUO.
+
+```
+awk -f teleporters.awk table.cfg ... GenTeleporter.cs decoration.cfg ...
+```
+
+They are in `Scripts/Commands/GenTeleporter.cs` and in the decoration. The other
+tables have stairs and teleporters with scripts of their own, and take the place
+of those of RunUO.
