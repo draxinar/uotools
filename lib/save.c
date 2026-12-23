@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "map.h"
 #include "save.h"
 #include "util.h"
 
@@ -111,6 +112,27 @@ addstring(Object *o, char *s)
 }
 
 /*
+ * addtext gives an object the text that players see when they look at it.
+ *
+ * ouo a281ab2c objvar.c ObjVar_EscapeStr, 0x004C45D6
+ */
+void
+addtext(Object *o, const char *text)
+{
+	char *p, *s;
+
+	s = check(malloc(2 * strlen(text) + 1));
+	for (p = s; *text != '\0'; text++) {
+		if (*text == ' ' || *text == '\\')
+			*p++ = '\\';
+		*p++ = *text;
+	}
+	*p = '\0';
+	addstring(o, format("wom_var=str lookAtText %s", s));
+	free(s);
+}
+
+/*
  * putobject puts an object at the end of a block.
  */
 void
@@ -139,6 +161,27 @@ addobject(Save *s, int block, const char *kind)
 	o = check(calloc(1, sizeof *o));
 	addstring(o, format("%s", kind));
 	putobject(s, block, o);
+	return o;
+}
+
+/*
+ * additem adds an item of a kind and type at a place on the map. It gets the
+ * number after that of the one before it.
+ */
+Object *
+additem(Save *s, const char *kind, int type, int x, int y, int z)
+{
+	Object *o;
+	int block;
+
+	block = blockat(x, y);
+	if (block < 0)
+		error("%d %d is not on the map", x, y);
+	o = addobject(s, block, kind);
+	addstring(o, format("id=%d", ITEM | ++s->nitem));
+	addstring(o, format("type=%d", type));
+	addstring(o, format("cloc=%d %d %d", x, y, z));
+	addstring(o, format("loc=%d %d %d", x, y, z));
 	return o;
 }
 

@@ -52,6 +52,7 @@ typedef struct Save Save;
 struct Save {
 	Block *block;
 	int nblock;
+	int nitem; /* how many items additem has added */
 	uint32_t next; /* the number of the next new object, or 0 */
 };
 
@@ -75,6 +76,8 @@ void putobject(Save *s, int block, Object *o);
 size_t countobjects(const Save *s);
 void insertstring(Object *o, int i, char *s);
 void addstring(Object *o, char *s);
+void addtext(Object *o, const char *text);
+Object *additem(Save *s, const char *kind, int type, int x, int y, int z);
 int getkind(const Object *o);
 int iskinds(const char *s);
 int isitem(const Object *o);

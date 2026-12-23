@@ -3,6 +3,7 @@
 *.o
 /testdata
 /dynconv/dynconv
+/dynfill/decofill
 /dynutil/dynmerge
 /dynutil/dynremap
 /dynutil/dynstrip

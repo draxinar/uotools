@@ -144,6 +144,28 @@ for set; do
 			556084d46c8d1f9e06f44679af0526c06adba915 \
 			/uogolddemo/dynidx0.mul /uogolddemo/dynamic0.mul
 		;;
+	# what the server makes that world from
+	rundir)
+		github rundir draxinar/rundir \
+			556084d46c8d1f9e06f44679af0526c06adba915 \
+			/itemres.mul /tiledata.mul /scripts/objscr.txt \
+			/scripts.wombat/ /uogolddemo/map0.mul \
+			/uogolddemo/regions.txt /uogolddemo/staidx0.mul \
+			/uogolddemo/statics0.mul
+		;;
+	# the decoration, teleporters and rules for doors of RunUO
+	runuo)
+		github runuo runuo/runuo \
+			71b2794f12eb6f948b1c5598ae8b350401a22d4d \
+			/Data/Decoration/Britannia/ /Data/Decoration/Felucca/ \
+			/Data/signs.cfg /Scripts/Commands/GenTeleporter.cs \
+			/Scripts/Items/Addons/ /Scripts/Misc/DoorGenerator.cs
+		;;
+	# the patch to client 3.0.8z, which has the text of all signs
+	cliloc)
+		github cliloc Delphi79/Ultima-Online-OSI-Patch-Library \
+			6357df95c63f55f32ce10221fd731b05c3273ac6 /3-0-8z.rtp
+		;;
 	# Origin's patches from client 1.25.35 up to 4.0.11f, 0.2 GB
 	patches)
 		github patches Delphi79/Ultima-Online-OSI-Patch-Library \

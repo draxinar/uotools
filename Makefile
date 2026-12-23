@@ -1,4 +1,4 @@
-SUBDIRS = lib dynconv dynutil scripts uopatch wombat
+SUBDIRS = lib dynconv dynfill dynutil scripts uopatch wombat
 
 # Build every tool.
 all:

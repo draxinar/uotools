@@ -3,8 +3,8 @@ AR ?= ar
 CFLAGS ?= -std=c99 -pedantic -Wall -Wextra -Werror -O2
 
 LIB = libuo.a
-SRC = map.c ref.c save.c util.c
-HDR = map.h ref.h save.h util.h
+SRC = cliloc.c itemres.c lines.c map.c ref.c region.c save.c tiledata.c util.c
+HDR = cliloc.h itemres.h lines.h map.h ref.h region.h save.h tiledata.h util.h
 OBJ = $(SRC:.c=.o)
 FUZZFLAGS = -std=c99 -O1 -g -fsanitize=fuzzer,address,undefined \
 	-fno-sanitize-recover=all
