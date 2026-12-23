@@ -4,7 +4,7 @@ LDFLAGS ?=
 
 BIN = decofill doorfill scriptfill signfill treefill
 LIB = ../lib/libuo.a
-TESTS = $(BIN:=-test.sh) teleporters-test.sh dynfill-test.sh
+TESTS = $(BIN:=-test.sh) teleporters-test.sh dynfill-test.sh dynmigrate-test.sh
 
 .DELETE_ON_ERROR:
 

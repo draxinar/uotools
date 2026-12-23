@@ -32,6 +32,26 @@ draxinar/rundir. The script builds the tools, and downloads what it needs into
   the demo, and gets its own.
 - The server adds the creatures when it starts on the new world.
 
+## dynmigrate.sh
+
+dynmigrate.sh makes the same world around the players of a save, and keeps what
+is theirs, as [dynstrip -p](../dynutil/) does.
+
+```
+dynmigrate.sh [-l] -S savedir [-o dir] [rundir]
+dynmigrate.sh -w world -S savedir [-o dir]
+```
+
+With `-l`, the world has what came later too. `-w` takes the world that
+dynfill.sh has put in the directory `world`, and the tools as they are, so it
+also runs on a server without a compiler, which needs this script, dynconv,
+dynmerge, dynremap and dynstrip, each in its directory.
+
+Stop the server first. Its `access.list`, with the accounts, stays as it is.
+Remove its `resbank.mul`, if there is one: it has only what the creatures of the
+old world left for new ones, and the server makes a full one. Everything gets a
+new number, so macros of players that name an object by its number need it again.
+
 ## decofill
 
 decofill places the furniture, signs and other decoration of RunUO.
