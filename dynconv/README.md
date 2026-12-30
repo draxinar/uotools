@@ -23,13 +23,13 @@ $ dynconv -e world.txt dynidx0.mul dynamic0.mul
 
 ```
 total 393216
-block 12470
+block 96753
 @=C
-id=1075839113
-type=3648
-cloc=199 1461 0
-loc=199 1461 0
-home=199 1461 0
+id=1073749932
+type=3703
+cloc=1507 3982 -3
+loc=1507 3982 -3
+home=1507 3982 -3
 wom_scr=nodecay 0
 wom_var=int overloadedWeight 254
 end
